@@ -1,0 +1,4091 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>מחשבון גמר חשבון · עובד זר בסיעוד</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Heebo:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* ═══════════════════════════════════════════
+   DESIGN TOKENS
+═══════════════════════════════════════════ */
+:root {
+  --ink:          #18181b;
+  --ink-2:        #52525b;
+  --ink-3:        #a1a1aa;
+  --surface:      #f9f9f7;
+  --white:        #ffffff;
+  --border:       #e4e4e7;
+  --border-light: #f0f0ed;
+  --panel:        #f4f4f1;
+
+  --accent:       #2563a8;
+  --accent-mid:   #3b82c4;
+  --accent-light: #eff6ff;
+  --accent-border:#bfdbfe;
+
+  --warn:         #92400e;
+  --warn-bg:      #fef3c7;
+  --warn-border:  #fde68a;
+
+  --ok:           #14532d;
+  --ok-bg:        #f0fdf4;
+  --ok-border:    #bbf7d0;
+
+  --err:          #991b1b;
+  --err-bg:       #fff5f5;
+  --err-border:   #fecaca;
+
+  --radius-sm:    6px;
+  --radius:       9px;
+  --radius-lg:    14px;
+
+  --shadow-sm:    0 1px 3px rgba(0,0,0,.07), 0 1px 2px rgba(0,0,0,.04);
+  --shadow:       0 4px 12px rgba(0,0,0,.08), 0 1px 3px rgba(0,0,0,.05);
+  --shadow-lg:    0 12px 32px rgba(0,0,0,.10), 0 4px 8px rgba(0,0,0,.06);
+
+  --font: 'Heebo', sans-serif;
+  --ease: cubic-bezier(.4,0,.2,1);
+}
+
+/* ═══════════════════════════════════════════
+   RESET & BASE
+═══════════════════════════════════════════ */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { font-size: 15px; -webkit-text-size-adjust: 100%; }
+body {
+  font-family: var(--font);
+  background: var(--surface);
+  color: var(--ink);
+  line-height: 1.65;
+  min-height: 100dvh;
+  direction: rtl;
+}
+input, select, textarea, button { font-family: inherit; }
+button { cursor: pointer; }
+
+/* ═══════════════════════════════════════════
+   APP SHELL
+═══════════════════════════════════════════ */
+.app-shell {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+/* Top bar */
+.topbar {
+  width: 100%;
+  background: var(--white);
+  border-bottom: 1px solid var(--border);
+  padding: 0 24px;
+  height: 56px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  box-shadow: var(--shadow-sm);
+}
+.topbar-brand {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  letter-spacing: -0.01em;
+}
+.topbar-brand-dot {
+  width: 8px; height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.topbar-lang {
+  font-size: 12px;
+  color: var(--ink-3);
+  padding: 4px 10px;
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  background: var(--white);
+  transition: all .15s var(--ease);
+}
+.topbar-lang:hover { border-color: var(--accent); color: var(--accent); }
+
+/* Main content */
+.main-content {
+  flex: 1;
+  width: 100%;
+  max-width: 620px;
+  padding: 32px 20px 80px;
+}
+
+/* ═══════════════════════════════════════════
+   PROGRESS INDICATOR
+═══════════════════════════════════════════ */
+.progress-wrap {
+  margin-bottom: 28px;
+  display: none;
+}
+.progress-wrap.visible { display: block; }
+
+.progress-steps {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.progress-step {
+  flex: 1;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--border);
+  transition: background .3s var(--ease);
+}
+.progress-step.done { background: var(--accent); }
+.progress-step.active { background: var(--accent-mid); }
+
+.progress-label {
+  font-size: 11px;
+  color: var(--ink-3);
+  font-weight: 500;
+  letter-spacing: 0.04em;
+}
+.progress-label span { color: var(--accent); font-weight: 600; }
+
+/* ═══════════════════════════════════════════
+   SCREEN TRANSITIONS
+═══════════════════════════════════════════ */
+.screen {
+  display: none;
+  animation: screenIn .25s var(--ease) both;
+}
+.screen.active { display: block; }
+
+@keyframes screenIn {
+  from { opacity: 0; transform: translateY(10px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+/* ═══════════════════════════════════════════
+   SCREEN 0 — LANGUAGE + DISCLAIMER
+═══════════════════════════════════════════ */
+.s0-hero {
+  text-align: center;
+  padding: 20px 0 32px;
+}
+.s0-icon {
+  width: 64px; height: 64px;
+  background: var(--accent-light);
+  border: 1.5px solid var(--accent-border);
+  border-radius: 20px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 28px;
+  margin: 0 auto 20px;
+}
+.s0-title {
+  font-size: 24px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+  margin-bottom: 6px;
+  line-height: 1.25;
+}
+.s0-sub {
+  font-size: 14px;
+  color: var(--ink-2);
+  max-width: 360px;
+  margin: 0 auto;
+}
+
+.lang-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-bottom: 24px;
+}
+.lang-btn {
+  border: 2px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 18px 12px;
+  background: var(--white);
+  text-align: center;
+  transition: all .18s var(--ease);
+  box-shadow: var(--shadow-sm);
+}
+.lang-btn:hover { border-color: var(--accent-mid); box-shadow: var(--shadow); }
+.lang-btn.selected {
+  border-color: var(--accent);
+  background: var(--accent-light);
+  box-shadow: 0 0 0 3px rgba(37,99,168,.12);
+}
+.lang-btn-flag { font-size: 28px; margin-bottom: 6px; display: block; }
+.lang-btn-name { font-size: 15px; font-weight: 700; color: var(--ink); display: block; }
+.lang-btn-native { font-size: 12px; color: var(--ink-3); margin-top: 2px; display: block; }
+.lang-btn.selected .lang-btn-name { color: var(--accent); }
+
+.disclaimer-box {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 16px;
+  margin-bottom: 16px;
+  font-size: 13px;
+  color: var(--ink-2);
+  line-height: 1.7;
+}
+.disclaimer-box strong { color: var(--ink); }
+
+.checkbox-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-bottom: 24px;
+  cursor: pointer;
+}
+.checkbox-row input[type="checkbox"] {
+  width: 18px; height: 18px;
+  margin-top: 1px;
+  flex-shrink: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+.checkbox-row label {
+  font-size: 13px;
+  color: var(--ink-2);
+  cursor: pointer;
+  user-select: none;
+}
+
+/* ═══════════════════════════════════════════
+   SCREEN 1 — EMPLOYMENT DETAILS
+═══════════════════════════════════════════ */
+.screen-header {
+  margin-bottom: 28px;
+}
+.screen-header h2 {
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+  margin-bottom: 4px;
+}
+.screen-header p {
+  font-size: 13px;
+  color: var(--ink-2);
+}
+
+/* ─── FORM ELEMENTS ─── */
+.form-group { margin-bottom: 18px; }
+
+.field-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+  margin-bottom: 6px;
+}
+.field-label .required { color: var(--accent); font-size: 13px; line-height: 1; }
+
+.field-hint {
+  font-size: 11px;
+  color: var(--ink-3);
+  margin-top: 5px;
+  font-weight: 400;
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.input {
+  width: 100%;
+  height: 42px;
+  padding: 0 12px;
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--white);
+  color: var(--ink);
+  font-size: 14px;
+  font-family: var(--font);
+  transition: all .15s var(--ease);
+  appearance: none;
+  -webkit-appearance: none;
+}
+.input:hover { border-color: #c4c4c8; }
+.input:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(37,99,168,.10);
+}
+.input::placeholder { color: var(--ink-3); }
+.input.error { border-color: var(--err); background: var(--err-bg); }
+
+.input-prefix-wrap {
+  position: relative;
+}
+.input-prefix-wrap .prefix {
+  position: absolute;
+  left: auto; right: 12px;
+  top: 50%; transform: translateY(-50%);
+  font-size: 14px;
+  color: var(--ink-3);
+  pointer-events: none;
+}
+.input-prefix-wrap .input { padding-right: 32px; }
+
+.input-group-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+/* ─── SECTION CARD ─── */
+.section-card {
+  background: var(--white);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  margin-bottom: 16px;
+  overflow: hidden;
+  box-shadow: var(--shadow-sm);
+}
+.section-card-head {
+  padding: 14px 16px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.section-card-head-left { display: flex; flex-direction: column; gap: 2px; }
+.section-card-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink);
+}
+.section-card-subtitle {
+  font-size: 11px;
+  color: var(--ink-3);
+}
+.section-card-body { padding: 16px; }
+
+/* ─── TOGGLE GROUP ─── */
+.toggle-group {
+  display: flex;
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  background: var(--panel);
+}
+.toggle-btn {
+  flex: 1;
+  height: 38px;
+  border: none;
+  background: transparent;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink-2);
+  transition: all .15s var(--ease);
+  border-left: 1px solid var(--border);
+  padding: 0 8px;
+}
+.toggle-btn:last-child { border-left: none; }
+.toggle-btn.active {
+  background: var(--accent);
+  color: var(--white);
+  font-weight: 600;
+}
+.toggle-btn:hover:not(.active) { background: var(--border-light); color: var(--ink); }
+
+/* ─── RADIO OPTION CARDS ─── */
+.radio-options { display: flex; flex-direction: column; gap: 8px; }
+.radio-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--white);
+  cursor: pointer;
+  transition: all .15s var(--ease);
+  text-align: right;
+}
+.radio-card:hover { border-color: var(--accent-mid); background: var(--accent-light); }
+.radio-card.selected {
+  border-color: var(--accent);
+  background: var(--accent-light);
+  box-shadow: 0 0 0 2px rgba(37,99,168,.10);
+}
+.radio-card input[type="radio"] {
+  margin-top: 2px;
+  flex-shrink: 0;
+  accent-color: var(--accent);
+  width: 16px; height: 16px;
+}
+.radio-card-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink);
+  margin-bottom: 2px;
+}
+.radio-card-desc {
+  font-size: 11.5px;
+  color: var(--ink-2);
+  line-height: 1.55;
+}
+.radio-card.selected .radio-card-title { color: var(--accent); }
+
+/* ─── LIVE SUMMARY BOX ─── */
+.live-summary {
+  background: var(--ok-bg);
+  border: 1px solid var(--ok-border);
+  border-radius: var(--radius-sm);
+  padding: 12px 14px;
+  margin-top: 12px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.live-summary-label { font-size: 12px; color: var(--ok); font-weight: 500; }
+.live-summary-value {
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--ok);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+.live-summary-sub { font-size: 11px; color: var(--ink-3); margin-top: 4px; }
+
+/* ─── DYNAMIC LIST ─── */
+.dynamic-list { display: flex; flex-direction: column; gap: 8px; }
+.dynamic-list-item {
+  display: grid;
+  gap: 8px;
+  align-items: center;
+  padding: 10px 12px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  position: relative;
+}
+.dynamic-list-item-2col { grid-template-columns: 1fr 1fr auto; }
+.dynamic-list-item-3col { grid-template-columns: 1fr 1fr 1fr auto; }
+
+.list-remove-btn {
+  width: 28px; height: 28px;
+  border: none;
+  background: transparent;
+  color: var(--ink-3);
+  border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 16px;
+  transition: all .15s var(--ease);
+  flex-shrink: 0;
+}
+.list-remove-btn:hover { background: var(--err-bg); color: var(--err); }
+
+.list-add-btn {
+  width: 100%;
+  height: 38px;
+  border: 1.5px dashed var(--border);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 600;
+  display: flex; align-items: center; justify-content: center; gap: 6px;
+  transition: all .15s var(--ease);
+  margin-top: 8px;
+}
+.list-add-btn:hover { background: var(--accent-light); border-color: var(--accent); }
+
+.list-col-labels {
+  display: flex;
+  gap: 8px;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--ink-3);
+  padding: 0 12px;
+  margin-bottom: 2px;
+}
+.list-col-labels span { flex: 1; }
+.list-col-labels .col-w28 { width: 28px; flex: none; }
+
+/* ─── UNPAID LEAVE SUMMARY ─── */
+.unpaid-summary {
+  margin-top: 10px;
+  padding: 10px 12px;
+  background: var(--warn-bg);
+  border: 1px solid var(--warn-border);
+  border-radius: var(--radius-sm);
+  font-size: 12px;
+  color: var(--warn);
+  display: none;
+  line-height: 1.6;
+}
+.unpaid-summary.visible { display: block; }
+.unpaid-summary strong { color: var(--warn); }
+
+/* ─── INFO BADGE ─── */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 20px;
+  letter-spacing: 0.04em;
+}
+.badge-warn { background: var(--warn-bg); color: var(--warn); }
+.badge-ok   { background: var(--ok-bg); color: var(--ok); }
+.badge-info { background: var(--accent-light); color: var(--accent); }
+
+/* ─── ALERT ─── */
+.alert {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  font-size: 12.5px;
+  line-height: 1.55;
+  margin-top: 8px;
+}
+.alert-warn {
+  background: var(--warn-bg);
+  border: 1px solid var(--warn-border);
+  color: var(--warn);
+}
+.alert-info {
+  background: var(--accent-light);
+  border: 1px solid var(--accent-border);
+  color: var(--accent);
+}
+.alert-icon { font-size: 14px; flex-shrink: 0; margin-top: 1px; }
+
+/* ─── DIVIDER ─── */
+.divider {
+  height: 1px;
+  background: var(--border-light);
+  margin: 16px 0;
+}
+
+/* ─── COLLAPSED SECTION ─── */
+.collapsible-trigger {
+  width: 100%;
+  background: none;
+  border: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-2);
+  cursor: pointer;
+  transition: color .15s;
+}
+.collapsible-trigger:hover { color: var(--ink); }
+.collapsible-arrow {
+  font-size: 10px;
+  transition: transform .2s var(--ease);
+}
+.collapsible-trigger.open .collapsible-arrow { transform: rotate(180deg); }
+.collapsible-body {
+  overflow: hidden;
+  max-height: 0;
+  transition: max-height .3s var(--ease), opacity .3s var(--ease);
+  opacity: 0;
+}
+.collapsible-body.open {
+  max-height: 600px;
+  opacity: 1;
+}
+
+/* ═══════════════════════════════════════════
+   BOTTOM NAV
+═══════════════════════════════════════════ */
+.bottom-nav {
+  position: fixed;
+  bottom: 0; left: 0; right: 0;
+  background: var(--white);
+  border-top: 1px solid var(--border);
+  padding: 12px 20px;
+  display: flex;
+  gap: 10px;
+  justify-content: space-between;
+  z-index: 100;
+  box-shadow: 0 -4px 16px rgba(0,0,0,.06);
+}
+.btn-back {
+  height: 46px;
+  padding: 0 20px;
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--white);
+  color: var(--ink-2);
+  font-size: 14px;
+  font-weight: 600;
+  display: flex; align-items: center; gap: 6px;
+  transition: all .15s var(--ease);
+}
+.btn-back:hover { border-color: var(--ink-2); color: var(--ink); }
+
+.btn-next {
+  flex: 1;
+  max-width: 280px;
+  height: 46px;
+  border: none;
+  border-radius: var(--radius);
+  background: var(--accent);
+  color: var(--white);
+  font-size: 14px;
+  font-weight: 700;
+  display: flex; align-items: center; justify-content: center; gap: 6px;
+  transition: all .18s var(--ease);
+  box-shadow: 0 2px 8px rgba(37,99,168,.25);
+  margin-right: auto;
+}
+.btn-next:hover { background: #1d4ed8; box-shadow: 0 4px 16px rgba(37,99,168,.35); transform: translateY(-1px); }
+.btn-next:active { transform: translateY(0); }
+.btn-next:disabled {
+  background: var(--border);
+  color: var(--ink-3);
+  box-shadow: none;
+  cursor: not-allowed;
+  transform: none;
+}
+
+/* ═══════════════════════════════════════════
+   RESPONSIVE
+═══════════════════════════════════════════ */
+@media (max-width: 480px) {
+  .main-content { padding: 20px 14px 80px; }
+  .input-group-row { grid-template-columns: 1fr; }
+  .lang-grid { gap: 10px; }
+  .s0-title { font-size: 20px; }
+  .dynamic-list-item-2col { grid-template-columns: 1fr auto; }
+  .dynamic-list-item-3col { grid-template-columns: 1fr 1fr auto; grid-template-rows: auto auto; }
+}
+
+/* ═══════════════════════════════════════════
+   UTILITY
+═══════════════════════════════════════════ */
+.hidden { display: none !important; }
+.mt-8  { margin-top: 8px; }
+.mt-12 { margin-top: 12px; }
+.mt-16 { margin-top: 16px; }
+.mono  { font-variant-numeric: tabular-nums; font-feature-settings: "tnum"; }
+
+/* ═══════════════════════════════════════════
+   PRINT STYLES
+═══════════════════════════════════════════ */
+@media print {
+  .topbar, .bottom-nav, .progress-wrap,
+  .screen:not(.active), .no-print-hide { display: none !important; }
+  body { background: white; font-size: 13px; }
+  .app-shell { display: block; }
+  .main-content { max-width: 100%; padding: 0; }
+  .section-card { box-shadow: none; break-inside: avoid; }
+  .screen.active { display: block !important; }
+  #screen4 .btn-next, #screen4 .btn-back { display: none !important; }
+  .collapsible-body { max-height: none !important; opacity: 1 !important; }
+}
+</style>
+</head>
+<body>
+
+<!-- ══════ TOP BAR ══════ -->
+<div class="topbar">
+  <div class="topbar-brand">
+    <div class="topbar-brand-dot"></div>
+    מחשבון גמר חשבון
+  </div>
+  <div id="langIndicator" class="hidden topbar-lang">🇮🇱 עברית</div>
+</div>
+
+<!-- ══════ APP ══════ -->
+<div class="app-shell">
+<div class="main-content">
+
+  <!-- PROGRESS -->
+  <div class="progress-wrap" id="progressWrap">
+    <div class="progress-steps">
+      <div class="progress-step" id="ps0"></div>
+      <div class="progress-step" id="ps1"></div>
+      <div class="progress-step" id="ps2"></div>
+      <div class="progress-step" id="ps3"></div>
+      <div class="progress-step" id="ps4"></div>
+    </div>
+    <div class="progress-label" id="progressLabel"></div>
+  </div>
+
+
+  <!-- ════════════════════════════════════════
+       SCREEN 0 — LANGUAGE + DISCLAIMER
+  ════════════════════════════════════════ -->
+  <div class="screen active" id="screen0">
+
+    <div class="s0-hero">
+      <div class="s0-icon">🧾</div>
+      <h1 class="s0-title" id="s0-title-el">מחשבון גמר חשבון<br>עובד זר בסיעוד</h1>
+      <p class="s0-sub" id="s0-sub-el">חישוב כל הרכיבים בסיום ההעסקה — בצורה פשוטה וברורה</p>
+    </div>
+
+    <!-- Language selector -->
+    <div style="margin-bottom:24px">
+      <div class="field-label" style="justify-content:center; margin-bottom:12px">בחרו שפה / Select Language</div>
+      <div class="lang-grid">
+        <button class="lang-btn selected" id="btnHe" onclick="selectLang('he')">
+          <span class="lang-btn-flag" style="font-size:22px;letter-spacing:-2px">עב</span>
+          <span class="lang-btn-name">עברית</span>
+          <span class="lang-btn-native">Hebrew</span>
+        </button>
+        <button class="lang-btn" id="btnEn" onclick="selectLang('en')">
+          <span class="lang-btn-flag" style="font-size:22px;letter-spacing:-2px">EN</span>
+          <span class="lang-btn-name">English</span>
+          <span class="lang-btn-native">אנגלית</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Disclaimer -->
+    <div class="disclaimer-box" id="disclaimerBoxEl">
+      <strong>⚠ הבהרה חשובה:</strong> כלי זה הוא <strong>עזר לחישוב בלבד</strong> ואינו מהווה ייעוץ משפטי.
+      המספרים המחושבים הם הערכה על בסיס הנתונים שהוזנו ואינם מחייבים.
+      בכל מקרה של ספק, יש לפנות לעורך דין או ליועץ עבודה מוסמך.
+    </div>
+
+    <!-- Checkbox -->
+    <div class="checkbox-row">
+      <input type="checkbox" id="disclaimerCheck" onchange="onDisclaimerChange(this)">
+      <label for="disclaimerCheck">קראתי והבנתי שזהו כלי עזר בלבד ואינו מחליף ייעוץ מקצועי</label>
+    </div>
+
+  </div>
+
+
+  <!-- ════════════════════════════════════════
+       SCREEN 1 — EMPLOYMENT DETAILS
+  ════════════════════════════════════════ -->
+  <div class="screen" id="screen1">
+
+    <div class="screen-header">
+      <h2 id="s1-title-el">פרטי העסקה</h2>
+      <p id="s1-sub-el">נתונים בסיסיים על תקופת ההעסקה והשכר</p>
+    </div>
+
+    <!-- ── PARTIES (OPTIONAL) ── -->
+    <div class="section-card">
+      <div class="section-card-head">
+        <div class="section-card-head-left">
+          <div class="section-card-title" id="partiesTitle-el">פרטי הצדדים <span class="badge badge-info" style="margin-right:6px">אופציונלי</span></div>
+          <div class="section-card-subtitle" id="partiesSub-el">יופיעו בדוח לחתימה — לא נשמרים בשרת</div>
+        </div>
+        <div class="toggle-group" style="width:auto">
+          <button class="toggle-btn active" id="partiesNone" onclick="setPartiesSection('none')">דלג</button>
+          <button class="toggle-btn" id="partiesYes" onclick="setPartiesSection('yes')">הוסף</button>
+        </div>
+      </div>
+
+      <div class="section-card-body hidden" id="partiesSectionBody">
+        <!-- Privacy notice -->
+        <div class="alert alert-warn" style="margin-bottom:16px">
+          <span class="alert-icon">🔒</span>
+          <div>
+            <div style="font-weight:600;margin-bottom:2px" id="privacyTitle-el">הגנת פרטיות — חשוב לדעת</div>
+            <div style="font-size:11.5px;line-height:1.6" id="privacyText-el">
+              הפרטים שתזינו נשמרים <strong>בדפדפן שלכם בלבד</strong> (localStorage) ואינם מועברים לשום שרת.
+              בהתאם לתיקון 13 לחוק הגנת הפרטיות, אנו מחויבים להודיע: מחיקת היסטוריית הדפדפן תמחק גם את הנתונים.
+            </div>
+          </div>
+        </div>
+
+        <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:var(--ink-3);margin-bottom:10px" id="empSection-el">פרטי העובד</div>
+        <div class="input-group-row" style="margin-bottom:14px">
+          <div class="form-group" style="margin-bottom:0">
+            <div class="field-label" id="lbl-empName">שם מלא</div>
+            <input type="text" class="input" id="employeeName" placeholder="שם פרטי ושם משפחה"
+              oninput="saveParties()">
+          </div>
+          <div class="form-group" style="margin-bottom:0">
+            <div class="field-label" id="lbl-passport">מספר דרכון</div>
+            <input type="text" class="input" id="employeePassport" placeholder="Passport No."
+              oninput="saveParties()" dir="ltr" style="text-align:left">
+          </div>
+        </div>
+
+        <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:var(--ink-3);margin-bottom:10px" id="emprSection-el">פרטי המעסיק</div>
+        <div class="form-group" style="margin-bottom:0">
+          <div class="field-label" id="lbl-emprName">שם המעסיק / משפחה</div>
+          <input type="text" class="input" id="employerName" placeholder="שם מלא"
+            oninput="saveParties()">
+        </div>
+      </div>
+    </div>
+
+    <!-- ── DATES ── -->
+    <div class="section-card">
+      <div class="section-card-head">
+        <div class="section-card-head-left">
+          <div class="section-card-title" data-i18n="datesTitle">תקופת העסקה</div>
+          <div class="section-card-subtitle" id="durationDisplay">—</div>
+        </div>
+        <div class="badge badge-info" id="durationBadge" style="display:none"></div>
+      </div>
+      <div class="section-card-body">
+        <div class="input-group-row">
+          <div class="form-group" style="margin-bottom:0">
+            <div class="field-label" data-i18n="labelStartDate">תאריך התחלה <span class="required">*</span></div>
+            <input type="date" class="input" id="startDate" onchange="updateDates()">
+          </div>
+          <div class="form-group" style="margin-bottom:0">
+            <div class="field-label" data-i18n="labelEndDate">תאריך סיום <span class="required">*</span></div>
+            <input type="date" class="input" id="endDate" onchange="updateDates()">
+          </div>
+        </div>
+        <div class="alert alert-warn hidden mt-8" id="dateError">
+          <span class="alert-icon">⚠</span>
+          <span>תאריך הסיום חייב להיות אחרי תאריך ההתחלה</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── SALARY ── -->
+    <div class="section-card">
+      <div class="section-card-head">
+        <div class="section-card-head-left">
+          <div class="section-card-title" data-i18n="salaryTitle">שכר בסיס</div>
+          <div class="section-card-subtitle" data-i18n="salarySubtitle">שכר חודשי ללא גמול שבת / יום מנוחה</div>
+        </div>
+      </div>
+      <div class="section-card-body">
+
+        <!-- SALARY MODE TOGGLE -->
+        <div class="form-group" style="margin-bottom:12px">
+          <div class="field-label">סוג שכר</div>
+          <div class="toggle-group">
+            <button class="toggle-btn" id="smManual" onclick="setSalaryMode('manual')">הזן ידנית</button>
+            <button class="toggle-btn active" id="smMinWage" onclick="setSalaryMode('minwage')">שכר מינימום</button>
+          </div>
+        </div>
+
+        <!-- MANUAL INPUT (shown in manual mode) -->
+        <div id="salaryManualGroup" class="form-group hidden">
+          <div class="field-label" data-i18n="labelBaseSalary">שכר בסיס חודשי (₪) <span class="required">*</span></div>
+          <div class="input-prefix-wrap">
+            <span class="prefix">₪</span>
+            <input type="number" class="input" id="baseSalary" placeholder="0"
+              min="0" oninput="updateSalaryCalc()">
+          </div>
+          <div class="field-hint" style="color:var(--ink-3)">שכר יומי = שכר בסיס ÷ 25 (ימי עבודה ללא שבת)</div>
+        </div>
+
+        <!-- MIN WAGE AUTO (shown in minwage mode) -->
+        <div id="salaryMinWageGroup" class="form-group">
+          <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:8px">
+            <div class="field-label" style="margin:0">שכר מינימום נוכחי</div>
+            <button onclick="openMinWageCheck()" style="display:flex;align-items:center;gap:5px;background:none;border:1px solid var(--accent-border);color:var(--accent);border-radius:6px;padding:5px 11px;font-size:11px;font-weight:600;cursor:pointer">
+              🔗 בדוק עדכון (gov.il)
+            </button>
+          </div>
+          <div style="background:var(--accent-light);border:1px solid var(--accent-border);border-radius:var(--radius-sm);padding:12px 16px">
+            <div style="display:flex;align-items:baseline;gap:8px">
+              <span style="font-size:24px;font-weight:800;color:var(--accent)" id="minWageDisplay">₪6,443.85</span>
+              <span style="font-size:12px;color:var(--ink-3)" id="minWageEffectiveDate">בתוקף מאפריל 2026</span>
+            </div>
+            <div style="font-size:11px;color:var(--ink-3);margin-top:4px" id="minWageSource">מקור: טבלה מובנית · <span id="minWageLastVerified">לא אומת</span></div>
+          </div>
+
+          <!-- MANUAL OVERRIDE WITHIN MIN WAGE MODE -->
+          <div style="margin-top:10px">
+            <button class="collapsible-trigger" id="minWageOverrideTrigger" onclick="toggleMinWageOverride()" style="font-size:12px;color:var(--ink-3)">
+              <span>עדכון ידני של שכר המינימום (אם השתנה)</span>
+              <span class="collapsible-arrow" id="minWageOverrideArrow">▾</span>
+            </button>
+            <div class="collapsible-body" id="minWageOverrideBody">
+              <div style="padding:12px 0 4px;display:flex;align-items:center;gap:8px">
+                <div class="input-prefix-wrap" style="flex:1;max-width:180px">
+                  <span class="prefix">₪</span>
+                  <input type="number" class="input" id="minWageOverrideInput" placeholder="6247.67" step="0.01"
+                    style="text-align:left" dir="ltr">
+                </div>
+                <button onclick="applyMinWageOverride()" style="background:var(--accent);color:#fff;border:none;border-radius:6px;padding:8px 16px;font-size:13px;font-weight:600;cursor:pointer">עדכן</button>
+                <button onclick="resetMinWageOverride()" style="background:none;border:1px solid var(--border);color:var(--ink-3);border-radius:6px;padding:8px 12px;font-size:12px;cursor:pointer">אפס</button>
+              </div>
+              <div class="field-hint">לאחר עדכון, הערך ישמר בדפדפן זה עד לאיפוס ידני</div>
+            </div>
+          </div>
+
+          <input type="hidden" id="baseSalaryHidden" value="">
+          <div class="field-hint" style="color:var(--ink-3);margin-top:8px">שכר יומי = שכר מינימום ÷ 25 (ימי עבודה ללא שבת)</div>
+        </div>
+
+        <div class="field-hint hidden" id="minWageHint"></div>
+        <div class="alert alert-warn hidden mt-8" id="minWageAlert">
+          <span class="alert-icon">⚠</span>
+          <span id="minWageAlertText"></span>
+        </div>
+
+        <!-- HISTORY COLLAPSIBLE -->
+        <div style="margin-top:4px">
+          <button class="collapsible-trigger" id="historyTrigger" onclick="toggleHistory()">
+            <span>+ שינויי שכר במהלך ההעסקה (אם היו)</span>
+            <span class="collapsible-arrow" id="historyArrow">▾</span>
+          </button>
+          <div class="collapsible-body" id="historyBody">
+            <div style="height:12px"></div>
+            <div class="alert" style="background:var(--accent-light);border:1px solid var(--accent-border);border-radius:var(--radius-sm);padding:10px 14px;margin-bottom:12px;display:flex;align-items:center;gap:10px">
+              <span style="font-size:16px">⚡</span>
+              <div style="flex:1;font-size:12px;color:var(--accent)">
+                <strong>מילוי אוטומטי לפי שכר מינימום</strong> — מזהה את כל עדכוני שכר המינימום בתקופת ההעסקה
+              </div>
+              <button onclick="autoFillMinWageHistory()" style="background:var(--accent);color:#fff;border:none;border-radius:6px;padding:6px 14px;font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap">מלא אוטומטית</button>
+            </div>
+            <div class="list-col-labels">
+              <span>מתאריך</span>
+              <span>שכר חודשי (₪)</span>
+              <span class="col-w28"></span>
+            </div>
+            <div class="dynamic-list" id="salaryHistoryList"></div>
+            <button class="list-add-btn" onclick="addSalaryHistory()">
+              ＋ הוסף תקופת שכר שונה
+            </button>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- ── POCKET MONEY ── -->
+    <div class="section-card">
+      <div class="section-card-head">
+        <div class="section-card-head-left">
+          <div class="section-card-title">דמי כיס / מפרעות</div>
+          <div class="section-card-subtitle">תשלומים נוספים במזומן שהועברו לעובד</div>
+        </div>
+        <div class="toggle-group" style="width:auto">
+          <button class="toggle-btn" id="pmNone" onclick="setPocketMoney('none')">אין</button>
+          <button class="toggle-btn active" id="pmYes" onclick="setPocketMoney('yes')">יש</button>
+        </div>
+      </div>
+      <div class="section-card-body" id="pocketMoneyBody">
+
+        <div class="form-group">
+          <div class="field-label">סכום חודשי (₪)</div>
+          <div class="input-prefix-wrap">
+            <span class="prefix">₪</span>
+            <input type="number" class="input" id="pocketAmount" placeholder="0"
+              min="0" oninput="updateSalaryCalc()">
+          </div>
+          <div class="field-hint">הזינו את הסכום שמועבר במזומן לעובד מדי חודש</div>
+        </div>
+
+        <div class="form-group" style="margin-bottom:0">
+          <div class="field-label">האם דמי הכיס חלק מהשכר?</div>
+          <div class="radio-options mt-8" id="pocketTypeOptions">
+
+            <label class="radio-card" id="rcIncluded" onclick="selectPocketType('included')">
+              <input type="radio" name="pocketType" id="ptIncluded" value="included">
+              <div>
+                <div class="radio-card-title">כן — כלולים בשכר שהוזן (מפרעה)</div>
+                <div class="radio-card-desc">
+                  דמי הכיס <strong>כבר כלולים</strong> בסכום השכר שהוזנת למעלה.
+                  לא יתווספו שוב. השכר הקובע = שכר שהוזן.
+                </div>
+              </div>
+            </label>
+
+            <label class="radio-card selected" id="rcAddition" onclick="selectPocketType('addition')">
+              <input type="radio" name="pocketType" id="ptAddition" value="addition" checked>
+              <div>
+                <div class="radio-card-title">לא — ניתנים בנוסף לשכר</div>
+                <div class="radio-card-desc">
+                  דמי הכיס הם תוספת מעל השכר. יתווספו לשכר הבסיס ויגדילו את
+                  השכר הקובע לכל הזכויות (חופשה, חגים, הבראה, פנסיה, הודעה).
+                </div>
+              </div>
+            </label>
+
+          </div>
+        </div>
+
+        <!-- LIVE SUMMARY -->
+        <div class="live-summary mt-12" id="salaryLiveSummary">
+          <div>
+            <div class="live-summary-label">שכר קובע לחישוב זכויות</div>
+            <div class="live-summary-sub mono" id="salaryDailyLine">שכר יומי = —</div>
+          </div>
+          <div class="live-summary-value mono" id="salaryTotal">₪ 0</div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- ── UNPAID LEAVE ── -->
+    <div class="section-card">
+      <div class="section-card-head">
+        <div class="section-card-head-left">
+          <div class="section-card-title">תקופות חל"ת</div>
+          <div class="section-card-subtitle">חופשה ללא תשלום — לא נספרת בוותק להודעה מוקדמת</div>
+        </div>
+        <div class="toggle-group" style="width:auto">
+          <button class="toggle-btn active" id="ulNone" onclick="setUnpaidLeave('none')">אין</button>
+          <button class="toggle-btn" id="ulYes" onclick="setUnpaidLeave('yes')">יש</button>
+        </div>
+      </div>
+
+      <div class="section-card-body hidden" id="unpaidLeaveBody">
+        <div class="alert alert-warn" style="margin-bottom:12px">
+          <span class="alert-icon">ℹ</span>
+          <span>ימי חל"ת <strong>אינם נספרים</strong> לצרכי וותק בחישוב הודעה מוקדמת, וגם לא כימי עבודה בחישוב שכר חלקי חודש.</span>
+        </div>
+
+        <div class="list-col-labels">
+          <span>מתאריך</span>
+          <span>עד תאריך</span>
+          <span class="col-w28"></span>
+        </div>
+        <div class="dynamic-list" id="unpaidLeaveList"></div>
+        <button class="list-add-btn" onclick="addUnpaidLeave()">
+          ＋ הוסף תקופת חל"ת
+        </button>
+
+        <!-- Summary -->
+        <div class="unpaid-summary" id="unpaidSummary">
+          <div id="unpaidSummaryText"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── DATA SUMMARY ── -->
+    <div class="section-card" id="summaryCard" style="display:none">
+      <div class="section-card-head">
+        <div class="section-card-title">סיכום נתונים — מסך 1</div>
+      </div>
+      <div class="section-card-body">
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; font-size:13px">
+          <div>
+            <div class="field-label" style="font-size:10px; margin-bottom:3px">תקופת עבודה</div>
+            <div id="summaryPeriod" style="font-weight:600">—</div>
+          </div>
+          <div>
+            <div class="field-label" style="font-size:10px; margin-bottom:3px">שכר קובע</div>
+            <div id="summaryWage" style="font-weight:600; color:var(--ok)" class="mono">—</div>
+          </div>
+          <div>
+            <div class="field-label" style="font-size:10px; margin-bottom:3px">שכר יומי</div>
+            <div id="summaryDaily" style="font-weight:600" class="mono">—</div>
+          </div>
+          <div>
+            <div class="field-label" style="font-size:10px; margin-bottom:3px">חל"ת</div>
+            <div id="summaryUnpaid" style="font-weight:600">אין</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /screen1 -->
+
+
+  <!-- ════════════════════════════════════════
+       SCREEN 2 — VACATION / HOLIDAYS / CONVALESCENCE
+  ════════════════════════════════════════ -->
+  <div class="screen" id="screen2">
+
+    <div class="screen-header">
+      <h2 id="s2-title-el">חופשה, חגים והבראה</h2>
+      <p id="s2-sub-el">יתרות שנצברו ומה שולם עד כה</p>
+    </div>
+
+    <!-- ══ VACATION ══ -->
+    <div class="section-card">
+      <div class="section-card-head">
+        <div class="section-card-head-left">
+          <div class="section-card-title" data-i18n="vacTitle">פדיון חופשה שנתית</div>
+          <div class="section-card-subtitle" data-i18n="vacSubtitle">לפי יתרה מהתלוש ביום סיום העסקה</div>
+        </div>
+        <div class="badge badge-info" id="vacResultBadge" style="display:none"></div>
+      </div>
+      <div class="section-card-body">
+
+        <div class="form-group">
+          <div class="field-label">יתרת ימי חופשה בסיום (מהתלוש) <span class="required">*</span></div>
+          <input type="number" class="input" id="vacBalance" placeholder="0" min="0" step="0.5"
+            oninput="calcVacation()">
+          <div class="field-hint">הזינו את היתרה שמופיעה בתלוש האחרון. אם לא ידועה — ראו מקרא למטה.</div>
+
+          <!-- VACATION ENTITLEMENT REFERENCE -->
+          <div style="margin-top:10px">
+            <button class="collapsible-trigger" id="vacRefTrigger" onclick="toggleVacRef()" style="font-size:12px;color:var(--accent)">
+              <span>📋 מקרא: כמה ימי חופשה מגיעים לעובד זר? (6 ימי עבודה/שבוע)</span>
+              <span class="collapsible-arrow" id="vacRefArrow">▾</span>
+            </button>
+            <div class="collapsible-body" id="vacRefBody">
+              <div style="margin-top:10px;border:1px solid var(--accent-border);border-radius:var(--radius-sm);overflow:hidden">
+                <div style="background:var(--accent-light);padding:10px 14px;font-size:12px;color:var(--accent);font-weight:600;border-bottom:1px solid var(--accent-border)">
+                  ימי חופשה לעובד זר בסיעוד — שבוע עבודה 6 ימים
+                </div>
+                <table style="width:100%;border-collapse:collapse;font-size:12px">
+                  <thead>
+                    <tr style="background:var(--panel)">
+                      <th style="padding:7px 12px;text-align:right;border-bottom:1px solid var(--border);color:var(--ink-3);font-size:10px;text-transform:uppercase;letter-spacing:.05em">שנות ותק</th>
+                      <th style="padding:7px 12px;text-align:center;border-bottom:1px solid var(--border);color:var(--ink-3);font-size:10px;text-transform:uppercase">ברוטו (רשמי)</th>
+                      <th style="padding:7px 12px;text-align:center;border-bottom:1px solid var(--border);color:var(--ink-3);font-size:10px;text-transform:uppercase">נטו (בפועל)</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr style="border-bottom:1px solid var(--border-light)" id="vacRefRow_highlight">
+                      <td style="padding:7px 12px">שנים 1–5</td>
+                      <td style="padding:7px 12px;text-align:center;font-weight:700;color:var(--accent)">16 ימים</td>
+                      <td style="padding:7px 12px;text-align:center;color:var(--ink-2)">כ-14 ימים</td>
+                    </tr>
+                    <tr style="border-bottom:1px solid var(--border-light)">
+                      <td style="padding:7px 12px">שנה 6</td>
+                      <td style="padding:7px 12px;text-align:center;font-weight:700;color:var(--accent)">18 ימים</td>
+                      <td style="padding:7px 12px;text-align:center;color:var(--ink-2)">כ-16 ימים</td>
+                    </tr>
+                    <tr style="border-bottom:1px solid var(--border-light)">
+                      <td style="padding:7px 12px">שנה 7</td>
+                      <td style="padding:7px 12px;text-align:center;font-weight:700;color:var(--accent)">21 ימים</td>
+                      <td style="padding:7px 12px;text-align:center;color:var(--ink-2)">כ-18 ימים</td>
+                    </tr>
+                    <tr>
+                      <td style="padding:7px 12px">שנה 8+</td>
+                      <td style="padding:7px 12px;text-align:center;font-weight:700;color:var(--accent)">+יום לכל שנה (עד 28)</td>
+                      <td style="padding:7px 12px;text-align:center;color:var(--ink-2)">—</td>
+                    </tr>
+                  </tbody>
+                </table>
+                <div style="padding:10px 14px;font-size:11px;color:var(--ink-3);line-height:1.7;border-top:1px solid var(--border-light)">
+                  <strong style="color:var(--ink-2)">הסבר:</strong> ימי ברוטו = ימי חופשה רשמיים לפי החוק. ימי נטו = בניכוי ימי מנוחה שבועית (שישי/שבת) החלים במהלך החופשה. <br>
+                  <strong style="color:var(--ink-2)">מה להזין?</strong> הזינו את יתרת הימים שמופיעה בתלוש (ברוטו) — המחשבון ישתמש בה כפי שהיא. אם אין תלוש, הזינו את מספר הימים שהצטברו לפי הטבלה, יחסית לתקופת העבודה.
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <div class="field-label" data-i18n="vacBasisLabel">שיטת חישוב שווי יום</div>
+          <div class="toggle-group mt-8" id="vacBasisToggle">
+            <button class="toggle-btn active" id="vbNet" onclick="setVacBasis('net')">
+              שכר ÷ 25 &nbsp;·&nbsp; ימי עבודה
+            </button>
+            <button class="toggle-btn" id="vbCal" onclick="setVacBasis('calendar')">
+              שכר ÷ 30 &nbsp;·&nbsp; קלנדרי
+            </button>
+          </div>
+          <div class="field-hint" id="vacBasisHint">שיטת ÷25 — לפי ימי עבודה בפועל (ללא שבת)</div>
+        </div>
+
+        <div class="form-group" style="margin-bottom:0">
+          <div class="field-label" data-i18n="vacRoundLabel">עיגול יתרת ימים</div>
+          <div class="toggle-group mt-8">
+            <button class="toggle-btn active" id="vrDown" onclick="setVacRounding('down')">עגל למטה</button>
+            <button class="toggle-btn" id="vrNone" onclick="setVacRounding('none')">ללא עיגול</button>
+          </div>
+          <div class="field-hint">עיגול כלפי מטה מגן מפי חישוב מחמיר מהמגיע</div>
+        </div>
+
+        <!-- Live result -->
+        <div class="live-summary mt-12" id="vacLiveSummary" style="display:none">
+          <div>
+            <div class="live-summary-label">פדיון חופשה</div>
+            <div class="live-summary-sub mono" id="vacCalcLine">—</div>
+          </div>
+          <div class="live-summary-value mono" id="vacTotal">₪ 0</div>
+        </div>
+
+        <div class="alert alert-warn mt-8 hidden" id="vacMissingAlert">
+          <span class="alert-icon">⚠</span>
+          <span>יתרת החופשה לא הוזנה — <strong>הדוח יופק ללא רכיב פדיון חופשה</strong>. ניתן לעדכן לפני הפקת הדוח.</span>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- ══ HOLIDAYS ══ -->
+    <div class="section-card">
+      <div class="section-card-head">
+        <div class="section-card-head-left">
+          <div class="section-card-title" data-i18n="holTitle">דמי חגים</div>
+          <div class="section-card-subtitle" data-i18n="holSubtitle">9 ימי חג בשנה לפי ברירת מחדל</div>
+        </div>
+        <div class="badge badge-info" id="holResultBadge" style="display:none"></div>
+      </div>
+      <div class="section-card-body">
+
+        <div class="form-group">
+          <div class="field-label">שיטת חישוב</div>
+          <div class="toggle-group mt-8">
+            <button class="toggle-btn active" id="hmAccrual" onclick="setHolidayMethod('accrual')">צבירה חודשית</button>
+            <button class="toggle-btn" id="hmActual" onclick="setHolidayMethod('actual')">חגים בפועל</button>
+          </div>
+          <div class="field-hint" id="holMethodHint">צבירה חודשית — מחשב פרו-רטה לפי חודשי עבודה בפועל</div>
+        </div>
+
+        <div class="form-group">
+          <div class="field-label" data-i18n="holAnnualLabel">מכסת חגים שנתית (ימים)</div>
+          <input type="number" class="input" id="holAnnual" value="9" min="1" max="20"
+            oninput="calcHolidays()">
+          <div class="field-hint">ברירת מחדל: 9 ימים. שנו רק אם סוכם אחרת.</div>
+        </div>
+
+        <!-- PAID IN REAL TIME TOGGLE -->
+        <div class="form-group">
+          <div class="field-label">האם ימי החג שולמו במהלך ההעסקה?</div>
+          <div class="toggle-group mt-8">
+            <button class="toggle-btn" id="holPaidRealtime" onclick="setHolPaidMode('realtime')">שולמו בזמן אמת ✓</button>
+            <button class="toggle-btn active" id="holPaidPartial" onclick="setHolPaidMode('partial')">לא / חלקית</button>
+          </div>
+          <div class="field-hint" id="holPaidModeHint">הזינו כמה ימי חג שולמו בפועל</div>
+        </div>
+
+        <!-- PAID DAYS (hidden when realtime) -->
+        <div class="form-group" id="holPaidGroup">
+          <div class="field-label" data-i18n="holPaidLabel">ימי חג ששולמו כבר</div>
+          <input type="number" class="input" id="holPaid" value="0" min="0"
+            oninput="calcHolidays()">
+        </div>
+
+        <!-- OVERRIDE (shown for 'actual' method) -->
+        <div class="form-group hidden" id="holOverrideGroup">
+          <div class="divider"></div>
+          <div class="field-label">
+            עקוף ידני — כמה ימי חג לשלם
+            <span class="badge badge-warn" style="margin-right:6px">תיקון ידני</span>
+          </div>
+          <input type="number" class="input" id="holOverride" placeholder="השאר ריק לחישוב אוטומטי" min="0"
+            oninput="calcHolidays()">
+          <div class="field-hint">אם ידוע מספר החגים בפועל — הזינו כאן. אחרת המחשבון יחשב אוטומטית.</div>
+        </div>
+
+        <!-- Live result -->
+        <div class="live-summary mt-12" id="holLiveSummary" style="display:none">
+          <div>
+            <div class="live-summary-label">דמי חגים לתשלום</div>
+            <div class="live-summary-sub mono" id="holCalcLine">—</div>
+          </div>
+          <div class="live-summary-value mono" id="holTotal">₪ 0</div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- ══ CONVALESCENCE ══ -->
+    <div class="section-card">
+      <div class="section-card-head">
+        <div class="section-card-head-left">
+          <div class="section-card-title" data-i18n="convTitle">דמי הבראה</div>
+          <div class="section-card-subtitle" id="convSeniorityLabel">לפי ותק ותעריף פרטי</div>
+        </div>
+        <div class="badge badge-info" id="convResultBadge" style="display:none"></div>
+      </div>
+      <div class="section-card-body">
+
+        <!-- seniority info box -->
+        <div class="alert alert-info" id="convSeniorityInfo" style="margin-bottom:14px">
+          <span class="alert-icon">ℹ</span>
+          <span id="convSeniorityInfoText">הזינו תאריכי העסקה במסך 1 כדי לחשב ותק אוטומטי.</span>
+        </div>
+
+        <div class="form-group">
+          <div class="field-label" data-i18n="convRateLabel">תעריף יום הבראה — מגזר פרטי (₪)</div>
+          <div class="input-prefix-wrap">
+            <span class="prefix">₪</span>
+            <input type="number" class="input" id="convDayRate" value="418" min="1"
+              oninput="calcConvalescence()">
+          </div>
+          <div class="field-hint">תעריף ינואר 2026: ₪418 ליום (מגזר פרטי)</div>
+        </div>
+
+        <!-- PER-YEAR BREAKDOWN -->
+        <div id="convYearsBreakdown" style="display:none">
+          <div style="font-size:12px;font-weight:700;color:var(--ink-2);margin-bottom:8px">פירוט לפי שנה — סמנו אם שולמו דמי הבראה</div>
+          <div style="border:1px solid var(--border);border-radius:var(--radius-sm);overflow:hidden">
+            <table style="width:100%;border-collapse:collapse;font-size:12px" id="convYearsTable">
+              <thead>
+                <tr style="background:var(--panel)">
+                  <th style="padding:7px 10px;text-align:right;border-bottom:1px solid var(--border);color:var(--ink-3);font-size:10px">שנה</th>
+                  <th style="padding:7px 10px;text-align:center;border-bottom:1px solid var(--border);color:var(--ink-3);font-size:10px">ימים מגיעים</th>
+                  <th style="padding:7px 10px;text-align:center;border-bottom:1px solid var(--border);color:var(--ink-3);font-size:10px">שולמו</th>
+                  <th style="padding:7px 10px;text-align:center;border-bottom:1px solid var(--border);color:var(--ink-3);font-size:10px">ימי חוב</th>
+                </tr>
+              </thead>
+              <tbody id="convYearsRows"></tbody>
+              <tfoot>
+                <tr style="background:var(--accent-light)">
+                  <td colspan="2" style="padding:8px 10px;font-weight:700;color:var(--accent)">סה"כ לתשלום</td>
+                  <td style="padding:8px 10px;text-align:center;font-weight:700;color:var(--accent)" id="convTotalPaidDays">—</td>
+                  <td style="padding:8px 10px;text-align:center;font-weight:800;color:var(--accent)" id="convTotalDebtDays">—</td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+          <div class="field-hint" style="margin-top:6px">⚠ ניתן לתבוע הבראה עבור עד 7 השנים האחרונות בלבד</div>
+        </div>
+
+        <!-- fallback for when no dates entered -->
+        <div class="form-group" id="convPaidFallback">
+          <div class="field-label" data-i18n="convPaidLabel">ימי הבראה ששולמו כבר (סה"כ)</div>
+          <input type="number" class="input" id="convPaid" value="0" min="0"
+            oninput="calcConvalescence()">
+        </div>
+
+        <!-- Live result -->
+        <div class="live-summary mt-12" id="convLiveSummary" style="display:none">
+          <div>
+            <div class="live-summary-label">דמי הבראה לתשלום</div>
+            <div class="live-summary-sub mono" id="convCalcLine">—</div>
+          </div>
+          <div class="live-summary-value mono" id="convTotal">₪ 0</div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- ══ SCREEN 2 SUMMARY ══ -->
+    <div class="section-card" id="s2SummaryCard" style="display:none">
+      <div class="section-card-head">
+        <div class="section-card-title">סיכום זכויות — מסך 2</div>
+      </div>
+      <div class="section-card-body" style="padding:12px 16px">
+        <div style="font-size:13px">
+          <div class="wf-row" style="display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--border-light)">
+            <span style="color:var(--ink-2)">פדיון חופשה</span>
+            <span class="mono" style="font-weight:600" id="s2vacLine">—</span>
+          </div>
+          <div class="wf-row" style="display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--border-light)">
+            <span style="color:var(--ink-2)">דמי חגים</span>
+            <span class="mono" style="font-weight:600" id="s2holLine">—</span>
+          </div>
+          <div class="wf-row" style="display:flex;justify-content:space-between;padding:7px 0">
+            <span style="color:var(--ink-2)">דמי הבראה</span>
+            <span class="mono" style="font-weight:600" id="s2convLine">—</span>
+          </div>
+          <div style="border-top:2px solid var(--border);margin-top:4px;padding-top:10px;display:flex;justify-content:space-between;align-items:center">
+            <span style="font-weight:700">סה"כ מסך 2</span>
+            <span class="mono" style="font-weight:800;font-size:16px;color:var(--ok)" id="s2total">—</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /screen2 -->
+
+
+  <!-- ════════════════════════════════════════
+       SCREEN 3 — TERMINATION + SEVERANCE + NOTICE
+  ════════════════════════════════════════ -->
+  <div class="screen" id="screen3">
+
+    <div class="screen-header">
+      <h2 id="s3-title-el">פרטי סיום העסקה</h2>
+      <p id="s3-sub-el">סיבת הסיום קובעת את הזכויות — קראו בעיון</p>
+    </div>
+
+    <!-- ══ TERMINATION REASON ══ -->
+    <div class="section-card">
+      <div class="section-card-head">
+        <div class="section-card-head-left">
+          <div class="section-card-title" data-i18n="termReasonTitle">סיבת סיום ההעסקה <span style="color:var(--err)">*</span></div>
+          <div class="section-card-subtitle" id="termReasonSubtitle">בחרו את הסיבה המדויקת</div>
+        </div>
+      </div>
+      <div class="section-card-body">
+        <div class="radio-options" id="termReasonOptions">
+
+          <label class="radio-card" id="tr_dismissal" onclick="setTermReason('dismissal')">
+            <input type="radio" name="termReason" value="dismissal">
+            <div>
+              <div class="radio-card-title">פיטורים — ביוזמת המעסיק</div>
+              <div class="radio-card-desc">המעסיק הודיע לעובד על סיום עבודתו. זכאי לכל הזכויות כולל פיצויים (בכפוף לוותק של שנה לפחות).</div>
+            </div>
+          </label>
+
+          <label class="radio-card" id="tr_patient_death" onclick="setTermReason('patient_death')">
+            <input type="radio" name="termReason" value="patient_death">
+            <div>
+              <div class="radio-card-title">פטירת המטופל <span class="badge badge-ok" style="margin-right:6px">נחשב כפיטורים ✓</span></div>
+              <div class="radio-card-desc">העובד זכאי לכל הזכויות של פיטורים, כולל הודעה מוקדמת — גם אם אינו מחפש עבודה חדשה. יש לתבוע מעזבון המטופל.</div>
+            </div>
+          </label>
+
+          <label class="radio-card" id="tr_nursing_home" onclick="setTermReason('nursing_home')">
+            <input type="radio" name="termReason" value="nursing_home">
+            <div>
+              <div class="radio-card-title">מעבר לבית אבות <span class="badge badge-ok" style="margin-right:6px">נחשב כפיטורים ✓</span></div>
+              <div class="radio-card-desc">מעבר המטופל למסגרת מוסדית מבטל את היתר ההעסקה. העובד מפוטר וזכאי לכל הזכויות.</div>
+            </div>
+          </label>
+
+          <label class="radio-card" id="tr_hospitalization" onclick="setTermReason('hospitalization')">
+            <input type="radio" name="termReason" value="hospitalization">
+            <div>
+              <div class="radio-card-title">אשפוז ממושך (מעל 30 יום) <span class="badge badge-ok" style="margin-right:6px">נחשב כפיטורים ✓</span></div>
+              <div class="radio-card-desc">אשפוז מעל 30 יום מבטל את זכאות הגמלה. העובד מפוטר בחלק המשויך לחברת הסיעוד. אם המטופל הפסיק — מפוטר לחלוטין.</div>
+            </div>
+          </label>
+
+          <label class="radio-card" id="tr_permit_expiry" onclick="setTermReason('permit_expiry')">
+            <input type="radio" name="termReason" value="permit_expiry">
+            <div>
+              <div class="radio-card-title">פקיעת היתר / אי-חידוש ויזה <span class="badge badge-ok" style="margin-right:6px">נחשב כפיטורים ✓</span></div>
+              <div class="radio-card-desc">אי-הצעת חידוש 90 יום מראש נחשבת לפיטורים לפי הפסיקה. העובד זכאי לפיצויים ולכל הזכויות.</div>
+            </div>
+          </label>
+
+          <label class="radio-card" id="tr_resignation_deterioration" onclick="setTermReason('resignation_deterioration')">
+            <input type="radio" name="termReason" value="resignation_deterioration">
+            <div>
+              <div class="radio-card-title">התפטרות עקב הרעת תנאים <span class="badge badge-warn" style="margin-right:6px">שווה לפיטורים</span></div>
+              <div class="radio-card-desc">אם הורע השכר, לא שולם, או הוקטן היקף המשרה — העובד זכאי לכל זכויות פיטורים. מומלץ לאמת עם עו"ד.</div>
+            </div>
+          </label>
+
+          <label class="radio-card" id="tr_resignation" onclick="setTermReason('resignation')">
+            <input type="radio" name="termReason" value="resignation">
+            <div>
+              <div class="radio-card-title">התפטרות — ביוזמת העובד</div>
+              <div class="radio-card-desc">זכאי לחופשה, הבראה, חגים ופנסיה. <strong>לא זכאי</strong> לפיצויי פיטורים (אלא אם הרעת תנאים).</div>
+            </div>
+          </label>
+
+        </div>
+
+        <!-- Contextual alert per reason -->
+        <div class="alert alert-info mt-8 hidden" id="termContextAlert">
+          <span class="alert-icon">ℹ</span>
+          <span id="termContextText"></span>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ SEVERANCE ENTITLEMENT ══ -->
+    <div class="section-card" id="severanceCard">
+      <div class="section-card-head">
+        <div class="section-card-head-left">
+          <div class="section-card-title" data-i18n="severanceTitle">זכאות לפיצויי פיטורים</div>
+          <div class="section-card-subtitle" id="severanceSubtitle">נדרשת שנת עסקה לפחות</div>
+        </div>
+        <div class="badge" id="severanceBadge" style="display:none"></div>
+      </div>
+      <div class="section-card-body">
+
+        <div class="toggle-group" id="severanceToggle">
+          <button class="toggle-btn" id="sevYes" onclick="setSeverance('yes')" id="sevYes">כן — זכאי</button>
+          <button class="toggle-btn" id="sevNo"  onclick="setSeverance('no')" id="sevNo">לא — אינו זכאי</button>
+          <button class="toggle-btn active" id="sevUnsure" onclick="setSeverance('unsure')" id="sevUnsure">לא בטוח</button>
+        </div>
+
+        <!-- MINI WIZARD for "not sure" -->
+        <div class="section-card" id="severanceMiniWizard" style="margin-top:14px;box-shadow:none;border-color:var(--accent-border);background:var(--accent-light)">
+          <div class="section-card-head" style="background:var(--accent-light);border-color:var(--accent-border)">
+            <div class="section-card-title" style="color:var(--accent)">🔍 עוזר בירור זכאות</div>
+          </div>
+          <div class="section-card-body" style="padding:14px 16px">
+            <div style="font-size:13px;color:var(--ink-2);margin-bottom:12px">ענו על השאלות הבאות:</div>
+
+            <div class="checkbox-row" id="mwQ1row" style="margin-bottom:10px">
+              <input type="checkbox" id="mwQ1" onchange="evalMiniWizard()">
+              <label for="mwQ1">העובד עבד <strong>שנה מלאה לפחות</strong> (12 חודשים) אצל אותו מעסיק?</label>
+            </div>
+            <div class="checkbox-row" id="mwQ2row" style="margin-bottom:10px">
+              <input type="checkbox" id="mwQ2" onchange="evalMiniWizard()">
+              <label for="mwQ2">ההעסקה הסתיימה <strong>שלא מרצון העובד</strong> (פוטר / המטופל נפטר / עבר לבית אבות)?</label>
+            </div>
+            <div class="checkbox-row" id="mwQ3row" style="margin-bottom:0">
+              <input type="checkbox" id="mwQ3" onchange="evalMiniWizard()">
+              <label for="mwQ3">העובד <strong>לא חתם על ויתור</strong> מפורש על פיצויים?</label>
+            </div>
+
+            <div class="alert mt-12 hidden" id="miniWizardResult">
+              <span class="alert-icon" id="mwResultIcon"></span>
+              <span id="mwResultText"></span>
+            </div>
+            <div style="font-size:11px;color:var(--ink-3);margin-top:8px">
+              * תשובת העוזר היא הערכה בלבד — לא ייעוץ משפטי. בחרו ידנית בכפתורים למעלה.
+            </div>
+          </div>
+        </div>
+
+        <!-- Severance result info -->
+        <div class="alert alert-info mt-12 hidden" id="severanceResultInfo">
+          <span class="alert-icon">ℹ</span>
+          <span id="severanceResultText"></span>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- ══ NOTICE ══ -->
+    <div class="section-card">
+      <div class="section-card-head">
+        <div class="section-card-head-left">
+          <div class="section-card-title" data-i18n="noticeTitle">הודעה מוקדמת</div>
+          <div class="section-card-subtitle" id="noticeRequiredLabel">נדרש — ימים קלנדריים</div>
+        </div>
+        <div class="badge badge-info" id="noticeBadge" style="display:none"></div>
+      </div>
+      <div class="section-card-body">
+
+        <div class="alert alert-info" style="margin-bottom:14px">
+          <span class="alert-icon">ℹ</span>
+          <span id="noticeRequiredCalcText">הזינו תאריכי העסקה וחל"ת במסך 1 לחישוב אוטומטי.</span>
+        </div>
+
+        <div class="form-group">
+          <div class="field-label">מה קרה עם ההודעה המוקדמת?</div>
+          <div class="radio-options mt-8" id="noticeModeOptions">
+
+            <label class="radio-card" id="nm_given_worked" onclick="setNoticeMode('given_worked')">
+              <input type="radio" name="noticeMode" value="given_worked">
+              <div>
+                <div class="radio-card-title">ניתנה הודעה מוקדמת — העובד עבד בתקופה</div>
+                <div class="radio-card-desc">העובד קיבל הודעה ועבד עד תום תקופת ההודעה. אין תשלום חלף הודעה.</div>
+              </div>
+            </label>
+
+            <label class="radio-card" id="nm_paid_lieu" onclick="setNoticeMode('paid_lieu')">
+              <input type="radio" name="noticeMode" value="paid_lieu">
+              <div>
+                <div class="radio-card-title">שולם תחת ההודעה המוקדמת (Pay in Lieu)</div>
+                <div class="radio-card-desc">המעסיק שילם שכר במקום ההודעה. הזינו כמה ימים כבר שולמו.</div>
+              </div>
+            </label>
+
+            <label class="radio-card selected" id="nm_not_given" onclick="setNoticeMode('not_given')">
+              <input type="radio" name="noticeMode" value="not_given" checked>
+              <div>
+                <div class="radio-card-title">לא ניתנה הודעה מוקדמת</div>
+                <div class="radio-card-desc">יש לשלם חלף הודעה מוקדמת מלא. חישוב לפי שכר ÷ 30 × מספר ימים קלנדריים.</div>
+              </div>
+            </label>
+
+          </div>
+        </div>
+
+        <!-- Days given (shown for paid_lieu) -->
+        <div class="form-group hidden" id="noticeDaysGivenGroup">
+          <div class="field-label" data-i18n="noticeDaysLabel">כמה ימים קלנדריים כבר שולמו?</div>
+          <input type="number" class="input" id="noticeDaysGiven" value="0" min="0"
+            oninput="calcNotice()">
+          <div class="field-hint">הזינו את מספר הימים שעבורם כבר שולם שכר הודעה מוקדמת.</div>
+        </div>
+
+        <!-- Notice pay result -->
+        <div class="live-summary mt-12 hidden" id="noticeLiveSummary">
+          <div>
+            <div class="live-summary-label">חלף הודעה מוקדמת</div>
+            <div class="live-summary-sub mono" id="noticeCalcLine">—</div>
+          </div>
+          <div class="live-summary-value mono" id="noticeTotal">₪ 0</div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- ══ UNPAID LAST SALARY ══ -->
+    <div class="section-card">
+      <div class="section-card-head">
+        <div class="section-card-head-left">
+          <div class="section-card-title" data-i18n="lastSalTitle">שכר אחרון שלא שולם</div>
+          <div class="section-card-subtitle" data-i18n="lastSalSubtitle">שכר עד יום הסיום שטרם שולם</div>
+        </div>
+      </div>
+      <div class="section-card-body">
+        <div class="form-group" style="margin-bottom:0">
+          <div class="field-label" data-i18n="lastSalLabel">סכום שכר אחרון שלא שולם (₪)</div>
+          <div class="input-prefix-wrap">
+            <span class="prefix">₪</span>
+            <input type="number" class="input" id="unpaidLastSalary" value="0" min="0"
+              oninput="calcS3Total()">
+          </div>
+          <div class="field-hint">אם שולם שכר מלא עד הסיום — השאירו 0</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ WAGE ARREARS (7TH DAY) ══ -->
+    <div class="section-card">
+      <div class="section-card-head">
+        <div class="section-card-head-left">
+          <div class="section-card-title">חוב שכר — יום שבת / יום 7 <span class="badge badge-warn" style="margin-right:4px">אינו קובע זכויות</span></div>
+          <div class="section-card-subtitle">אופציונלי — לא משפיע על שכר הבסיס הקובע</div>
+        </div>
+        <div class="toggle-group" style="width:auto">
+          <button class="toggle-btn active" id="warrNone" onclick="setWageArrears('none')">אין</button>
+          <button class="toggle-btn" id="warrYes" onclick="setWageArrears('yes')">יש</button>
+        </div>
+      </div>
+      <div class="section-card-body hidden" id="wageArrearsBody">
+        <div class="alert alert-warn" style="margin-bottom:12px">
+          <span class="alert-icon">⚠</span>
+          <span>חוב זה <strong>אינו</strong> חלק מהשכר הקובע. לא ישפיע על חופשה, הבראה, חגים, פנסיה או הודעה מוקדמת. יופיע כשורה נפרדת בדוח.</span>
+        </div>
+        <div class="form-group">
+          <div class="field-label" data-i18n="arrearsLabel">סכום חוב שכר יום 7 (₪)</div>
+          <div class="input-prefix-wrap">
+            <span class="prefix">₪</span>
+            <input type="number" class="input" id="wageArrearsAmount" value="0" min="0"
+              oninput="calcS3Total()">
+          </div>
+        </div>
+        <div class="form-group" style="margin-bottom:0">
+          <div class="field-label">הערה (אופציונלי)</div>
+          <input type="text" class="input" id="wageArrearsNote"
+            placeholder="לדוגמה: 52 שבתות × ₪200 גמול">
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ OFFSETS ══ -->
+    <div class="section-card">
+      <div class="section-card-head">
+        <div class="section-card-head-left">
+          <div class="section-card-title" data-i18n="offsetsTitle">קיזוזים וניכויים</div>
+          <div class="section-card-subtitle" data-i18n="offsetsSubtitle">מקדמות ששולמו או ניכויים מוסכמים</div>
+        </div>
+      </div>
+      <div class="section-card-body">
+        <div class="form-group">
+          <div class="field-label" data-i18n="offsetAdvLabel">מקדמות / הלוואות שניתנו לעובד (₪)</div>
+          <div class="input-prefix-wrap">
+            <span class="prefix">₪</span>
+            <input type="number" class="input" id="offsetAdvances" value="0" min="0"
+              oninput="calcS3Total()">
+          </div>
+        </div>
+        <div class="form-group" style="margin-bottom:0">
+          <div class="field-label" data-i18n="offsetOtherLabel">ניכויים אחרים מוסכמים (₪)</div>
+          <div class="input-prefix-wrap">
+            <span class="prefix">₪</span>
+            <input type="number" class="input" id="offsetOther" value="0" min="0"
+              oninput="calcS3Total()">
+          </div>
+          <div class="field-hint">לדוגמה: ניכוי דמי מגורים מוסכמים. לא ניתן לנכות שכר שכבר שולם.</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ PENSION SUBSTITUTE ══ -->
+    <div class="section-card">
+      <div class="section-card-head">
+        <div class="section-card-head-left">
+          <div class="section-card-title" data-i18n="pensionTitle">תשלום במקום פנסיה</div>
+          <div class="section-card-subtitle" id="pensionSubtitle">8.33% פיצויים + 6.5% ביטוח מחודש 7</div>
+        </div>
+        <div class="badge badge-info" id="pensionBadge" style="display:none"></div>
+      </div>
+      <div class="section-card-body">
+
+        <div class="alert alert-info" id="pensionRuleAlert" style="margin-bottom:14px">
+          <span class="alert-icon">ℹ</span>
+          <span id="pensionRuleText">בחרו זכאות לפיצויים (למעלה) כדי לראות את שיעורי ההפרשה.</span>
+        </div>
+
+        <div class="form-group">
+          <div class="field-label" data-i18n="pensionAlreadyLabel">כמה כבר הופרש לעובד בפועל? (₪)</div>
+          <div class="input-prefix-wrap">
+            <span class="prefix">₪</span>
+            <input type="number" class="input" id="pensionAlreadyPaid" value="0" min="0"
+              oninput="updatePensionPreview()">
+          </div>
+          <div class="field-hint">אם לא הופרש דבר — השאירו 0. הסכום ינוכה מהחישוב הסופי.</div>
+        </div>
+
+        <!-- Preview table (collapsible) -->
+        <button class="collapsible-trigger" id="pensionPreviewTrigger" onclick="togglePensionPreview()">
+          <span>פירוט הפרשה חודשית (תצוגה מקדימה)</span>
+          <span class="collapsible-arrow" id="pensionPreviewArrow">▾</span>
+        </button>
+        <div class="collapsible-body" id="pensionPreviewBody">
+          <div style="height:10px"></div>
+          <div style="overflow-x:auto">
+            <table style="width:100%;border-collapse:collapse;font-size:12px;min-width:380px">
+              <thead>
+                <tr style="background:var(--panel)">
+                  <th style="padding:6px 10px;text-align:right;border-bottom:1px solid var(--border);color:var(--ink-3);font-size:10px;text-transform:uppercase">חודש</th>
+                  <th style="padding:6px 10px;text-align:left;border-bottom:1px solid var(--border);color:var(--ink-3);font-size:10px">שכר בפועל</th>
+                  <th style="padding:6px 10px;text-align:left;border-bottom:1px solid var(--border);color:var(--ink-3);font-size:10px">ביטוח (תגמולים)</th>
+                  <th style="padding:6px 10px;text-align:left;border-bottom:1px solid var(--border);color:var(--ink-3);font-size:10px">סה"כ חודשי</th>
+                </tr>
+              </thead>
+              <tbody id="pensionPreviewRows"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Live summary -->
+        <div class="live-summary mt-12" id="pensionLiveSummary" style="display:none">
+          <div>
+            <div class="live-summary-label">תשלום במקום פנסיה לתשלום</div>
+            <div class="live-summary-sub mono" id="pensionCalcLine">—</div>
+          </div>
+          <div class="live-summary-value mono" id="pensionTotal">₪ 0</div>
+        </div>
+
+        <div class="alert alert-warn mt-8 hidden" id="pensionDoubleAlert">
+          <span class="alert-icon">⚠</span>
+          <span>פיצויים כלולים בתשלום במקום פנסיה — <strong>לא לחשב פיצויים שוב בנפרד!</strong></span>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- ══ SCREEN 3 SUMMARY ══ -->
+    <div class="section-card" id="s3SummaryCard" style="display:none">
+      <div class="section-card-head">
+        <div class="section-card-title">סיכום — מסך 3</div>
+      </div>
+      <div class="section-card-body" style="padding:12px 16px">
+        <div style="font-size:13px">
+          <div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--border-light)">
+            <span style="color:var(--ink-2)">שכר אחרון שלא שולם</span>
+            <span class="mono" style="font-weight:600" id="s3lastSalLine">₪ 0</span>
+          </div>
+          <div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--border-light)">
+            <span style="color:var(--ink-2)">חלף הודעה מוקדמת</span>
+            <span class="mono" style="font-weight:600" id="s3noticeLine">₪ 0</span>
+          </div>
+          <div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--border-light)">
+            <span style="color:var(--ink-2)">תשלום במקום פנסיה</span>
+            <span class="mono" style="font-weight:600" id="s3pensionLine">₪ 0</span>
+          </div>
+          <div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--border-light)" id="s3arrearRow">
+            <span style="color:var(--ink-2)">חוב שכר יום 7 <span class="badge badge-warn">לא קובע</span></span>
+            <span class="mono" style="font-weight:600" id="s3arrearLine">₪ 0</span>
+          </div>
+          <div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--border-light)">
+            <span style="color:var(--ink-2)">סה"כ קיזוזים</span>
+            <span class="mono" style="font-weight:600;color:var(--err)" id="s3offsetLine">− ₪ 0</span>
+          </div>
+          <div style="border-top:2px solid var(--border);margin-top:4px;padding-top:10px;display:flex;justify-content:space-between;align-items:center">
+            <span style="font-weight:700">סה"כ מסך 3 (ללא פנסיה)</span>
+            <span class="mono" style="font-weight:800;font-size:16px;color:var(--ok)" id="s3total">—</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /screen3 -->
+
+
+  <!-- ════════════════════════════════════════
+       SCREEN 4 — FINAL REPORT
+  ════════════════════════════════════════ -->
+  <div class="screen" id="screen4">
+
+    <div class="screen-header">
+      <h2 id="s4-title-el">דוח גמר חשבון</h2>
+      <p id="s4-sub-el">חישוב מלא של כל הרכיבים — לייצוא ולהדפסה</p>
+    </div>
+
+    <!-- ACTION BUTTONS -->
+    <div style="display:flex;gap:10px;margin-bottom:20px;flex-wrap:wrap">
+      <button class="btn-next" style="flex:1;min-width:130px;position:static;box-shadow:none;height:42px;font-size:13px" onclick="window.print()">🖨 הדפס דוח</button>
+      <button class="btn-back" style="flex:1;min-width:100px;height:42px;font-size:13px" onclick="exportJSON()">⬇ JSON</button>
+      <button class="btn-back" style="flex:1;min-width:100px;height:42px;font-size:13px" onclick="exportCSV()">⬇ CSV</button>
+    </div>
+
+    <!-- META INFO -->
+    <div class="section-card" id="r_metaCard">
+      <!-- Parties header (shown if filled) -->
+      <div id="r_partiesHeader" style="display:none;padding:14px 16px;border-bottom:1px solid var(--border);background:var(--panel)">
+        <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;font-size:13px">
+          <div>
+            <div class="field-label" style="font-size:9px;margin-bottom:2px">שם העובד</div>
+            <div id="r_employeeName" style="font-weight:700">—</div>
+          </div>
+          <div>
+            <div class="field-label" style="font-size:9px;margin-bottom:2px">דרכון</div>
+            <div id="r_passport" style="font-weight:600;font-family:monospace;direction:ltr;text-align:left">—</div>
+          </div>
+          <div>
+            <div class="field-label" style="font-size:9px;margin-bottom:2px">שם המעסיק</div>
+            <div id="r_employerName" style="font-weight:700">—</div>
+          </div>
+        </div>
+      </div>
+      <div class="section-card-body" style="padding:12px 16px">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:12px">
+          <div><div class="field-label" style="font-size:9px;margin-bottom:2px">תקופת עסקה</div><div id="r_period" style="font-weight:600">—</div></div>
+          <div><div class="field-label" style="font-size:9px;margin-bottom:2px">שכר קובע</div><div id="r_wage" style="font-weight:600;color:var(--ok)" class="mono">—</div></div>
+          <div><div class="field-label" style="font-size:9px;margin-bottom:2px">סיבת סיום</div><div id="r_reason" style="font-weight:600">—</div></div>
+          <div><div class="field-label" style="font-size:9px;margin-bottom:2px">פיצויים</div><div id="r_severance" style="font-weight:600">—</div></div>
+        </div>
+        <div style="margin-top:8px;font-size:10px;color:var(--ink-3)">
+          הופק: <span id="r_generated"></span> · כלי עזר בלבד, אינו ייעוץ משפטי
+        </div>
+      </div>
+    </div>
+
+    <!-- LINE ITEMS -->
+    <div class="section-card">
+      <div class="section-card-head">
+        <div class="section-card-title" data-i18n="lineItemsTitle">פירוט רכיבים</div>
+      </div>
+      <div style="padding:0 16px 4px" id="r_lineItems"></div>
+    </div>
+
+    <!-- PENSION DETAIL (collapsible) -->
+    <div class="section-card" id="r_pensionCard">
+      <div class="section-card-head" style="cursor:pointer" onclick="togglePensionDetail()">
+        <div class="section-card-head-left">
+          <div class="section-card-title" data-i18n="pensionDetailTitle">פירוט חישוב במקום פנסיה</div>
+          <div class="section-card-subtitle" data-i18n="pensionDetailSub">לפי חודש — לחצו להרחבה</div>
+        </div>
+        <span class="collapsible-arrow" id="pensionArrow">▾</span>
+      </div>
+      <div class="collapsible-body" id="pensionDetailBody">
+        <div style="overflow-x:auto">
+          <table style="width:100%;border-collapse:collapse;font-size:12px;min-width:360px">
+            <thead>
+              <tr style="background:var(--panel)">
+                <th style="padding:8px 12px;text-align:right;border-bottom:1px solid var(--border);color:var(--ink-3);font-size:10px;text-transform:uppercase;letter-spacing:.05em">חודש</th>
+                <th style="padding:8px 12px;text-align:left;border-bottom:1px solid var(--border);color:var(--ink-3);font-size:10px;text-transform:uppercase">שכר בפועל</th>
+                <th style="padding:8px 12px;text-align:left;border-bottom:1px solid var(--border);color:var(--ink-3);font-size:10px;text-transform:uppercase">ביטוח (תגמולים)</th>
+                <th style="padding:8px 12px;text-align:left;border-bottom:1px solid var(--border);color:var(--ink-3);font-size:10px;text-transform:uppercase">סה"כ חודשי</th>
+              </tr>
+            </thead>
+            <tbody id="r_pensionRows"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- TOTALS -->
+    <div class="section-card">
+      <div class="section-card-body" style="padding:14px 16px">
+        <div style="font-size:13px">
+          <div id="r_totalsRows"></div>
+          <div style="border-top:2.5px solid var(--ink);margin-top:8px;padding-top:12px;display:flex;justify-content:space-between;align-items:center">
+            <span style="font-size:16px;font-weight:800" id="r_netLabel-el">לתשלום נטו</span>
+            <span class="mono" style="font-size:24px;font-weight:800;color:var(--ok)" id="r_netTotal">₪ 0</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ASSUMPTIONS -->
+    <div class="section-card">
+      <div class="section-card-head"><div class="section-card-title" data-i18n="assumptionsTitle">הנחות החישוב</div></div>
+      <div class="section-card-body" style="font-size:12px;color:var(--ink-2);line-height:1.8" id="r_assumptions">
+        שבוע עבודה 6 ימים · שכר קובע אינו כולל גמול יום מנוחה שבועית · חל"ת אינה נספרת לוותק להודעה מוקדמת · הודעה מוקדמת בימים קלנדריים · פיצויים כלולים בתשלום במקום פנסיה — ללא כפל חישוב · כלי עזר בלבד, אינו ייעוץ משפטי.
+      </div>
+    </div>
+
+    <!-- SIGNATURE BLOCK -->
+    <div class="section-card">
+      <div class="section-card-head"><div class="section-card-title" data-i18n="sigTitle" id="r_sigTitle-el">אישור גמר חשבון — לחתימה</div></div>
+      <div class="section-card-body">
+
+        <!-- Party names summary -->
+        <div id="r_sigPartiesRow" style="display:none;margin-bottom:16px;padding:10px 12px;background:var(--panel);border-radius:var(--radius-sm);font-size:12px">
+          <div style="display:flex;gap:24px;flex-wrap:wrap">
+            <div><span style="color:var(--ink-3)">עובד: </span><strong id="r_sigEmployee">—</strong><span style="color:var(--ink-3);margin-right:8px"> · דרכון: </span><span id="r_sigPassport" style="font-family:monospace;direction:ltr">—</span></div>
+            <div><span style="color:var(--ink-3)">מעסיק: </span><strong id="r_sigEmployer">—</strong></div>
+          </div>
+        </div>
+
+        <div style="font-size:12px;color:var(--ink-2);margin-bottom:16px;line-height:1.7">
+          <span id="r_sigTextEl">הצדדים מאשרים קבלת/תשלום הסכום הנקוב לעיל כגמר חשבון מלא ומוחלט בגין תקופת העסקה המצוינת.
+        </div>
+
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:28px;font-size:12px">
+          <div>
+            <div style="border-bottom:1px solid var(--ink);padding-bottom:44px;margin-bottom:6px"></div>
+            <div style="color:var(--ink-2)">חתימת המעסיק</div>
+            <div id="r_sigEmployerLabel" style="font-size:11px;color:var(--ink-3);margin-top:2px"></div>
+            <div style="color:var(--ink-3);margin-top:2px">תאריך: ____________</div>
+          </div>
+          <div>
+            <div style="border-bottom:1px solid var(--ink);padding-bottom:44px;margin-bottom:6px"></div>
+            <div style="color:var(--ink-2)">חתימת העובד</div>
+            <div id="r_sigEmployeeLabel" style="font-size:11px;color:var(--ink-3);margin-top:2px"></div>
+            <div style="color:var(--ink-3);margin-top:2px">תאריך: ____________</div>
+          </div>
+        </div>
+
+        <div class="checkbox-row" style="margin-top:16px;margin-bottom:0">
+          <input type="checkbox" id="postStayCheck">
+          <label for="postStayCheck" style="font-size:12px">העובד ממשיך להתגורר בבית 7 ימים לאחר סיום העסקה (על פי חוק)</label>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /screen4 -->
+
+
+</div><!-- /main-content -->
+</div><!-- /app-shell -->
+
+
+<!-- ══════ BOTTOM NAV ══════ -->
+<div class="bottom-nav" id="bottomNav">
+  <button class="btn-back hidden" id="btnBack" onclick="goBack()">
+    ← חזרה
+  </button>
+  <button class="btn-next" id="btnNext" disabled onclick="goNext()">
+    המשך →
+  </button>
+</div>
+
+
+<script>
+/* ═══════════════════════════════════════════
+   STATE
+═══════════════════════════════════════════ */
+const state = {
+  screen: 0,
+  lang: 'he',
+  disclaimerChecked: false,
+  startDate: '',
+  endDate: '',
+  baseSalary: 0,
+  determinativeSalary: 0,
+  salaryMode: 'minwage',
+  salaryHistory: [],
+  pocketMoney: { active: true, amount: 0, type: 'addition' },
+  unpaidLeave: { active: false, periods: [] },
+  vacation: { balance: null, basis: 'net', rounding: 'down' },
+  holidays: { method: 'accrual', annualDays: 9, paidDays: 0, override: null, paidMode: 'partial' },
+  convalescence: { dayRate: 450, paidDays: 0 },
+  termination: {
+    reason: '',
+    severance: 'unsure',
+    noticeMode: 'not_given',
+    noticeDaysGiven: 0,
+    unpaidLastSalary: 0,
+    wageArrears: { active: false, amount: 0, note: '' },
+    offsets: { advances: 0, other: 0 },
+  },
+  parties: { active: false, employeeName: '', employeePassport: '', employerName: '' },
+};
+
+const MIN_WAGE = 6443.85; // שכר מינימום מאפריל 2026
+
+const MIN_WAGE_HISTORY = [
+  { from: '2015-04-01', wage: 4650    },
+  { from: '2017-04-01', wage: 5000    },
+  { from: '2018-04-01', wage: 5300    },
+  { from: '2022-04-01', wage: 5571.75 },
+  { from: '2023-04-01', wage: 5571.75 },
+  { from: '2024-04-01', wage: 5880.02 },
+  { from: '2025-04-01', wage: 6247.67 },
+  { from: '2026-04-01', wage: 6443.85 },
+];
+const screens = ['screen0','screen1','screen2','screen3','screen4'];
+const progressLabels = ['','פרטי העסקה','חופשה וחגים','סיום העסקה','דוח'];
+
+/* ═══════════════════════════════════════════
+   NAVIGATION
+═══════════════════════════════════════════ */
+function goNext() {
+  if (!canProceed()) return;
+  if (state.screen === 0) { showScreen(1); return; }
+  if (state.screen === 1) { showScreen(2); initScreen2(); return; }
+  if (state.screen === 2) { showScreen(3); initScreen3(); return; }
+  if (state.screen === 3) { showScreen(4); buildReport(); return; }
+}
+
+function goBack() {
+  if (state.screen > 0) {
+    showScreen(state.screen - 1);
+  }
+}
+
+function showScreen(n) {
+  screens.forEach((id, i) => {
+    const el = document.getElementById(id);
+    if (el) el.classList.toggle('active', i === n);
+  });
+  state.screen = n;
+  updateProgress();
+  updateNavButtons();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function updateProgress() {
+  const n = state.screen;
+  const wrap = document.getElementById('progressWrap');
+  wrap.classList.toggle('visible', n > 0);
+
+  for (let i = 1; i <= 4; i++) {
+    const el = document.getElementById('ps' + i);
+    if (!el) continue;
+    el.classList.remove('done','active');
+    if (i < n) el.classList.add('done');
+    if (i === n) el.classList.add('active');
+  }
+
+  const lbl = document.getElementById('progressLabel');
+  if (n > 0) lbl.innerHTML = `שלב <span>${n} מתוך 4</span> — ${progressLabels[n]}`;
+}
+
+function updateNavButtons() {
+  const n = state.screen;
+  document.getElementById('btnBack').classList.toggle('hidden', n === 0);
+  updateNextButton();
+}
+
+function canProceed() {
+  if (state.screen === 0) return state.disclaimerChecked;
+  if (state.screen === 1) return validateScreen1();
+  if (state.screen === 2) return true;
+  if (state.screen === 3) return validateScreen3();
+  if (state.screen === 4) return false; // last screen — no next
+  return true;
+}
+
+function updateNextButton() {
+  const btn = document.getElementById('btnNext');
+  if (state.screen === 4) {
+    btn.style.display = 'none';
+  } else {
+    btn.style.display = '';
+    btn.disabled = !canProceed();
+  }
+}
+
+/* ═══════════════════════════════════════════
+   SCREEN 0
+═══════════════════════════════════════════ */
+function selectLang(lang) {
+  state.lang = lang;
+  document.getElementById('btnHe').classList.toggle('selected', lang === 'he');
+  document.getElementById('btnEn').classList.toggle('selected', lang === 'en');
+  const indicator = document.getElementById('langIndicator');
+  indicator.classList.remove('hidden');
+  indicator.textContent = lang === 'he' ? '🇮🇱 עברית' : '🇬🇧 English';
+  applyI18n(lang);
+}
+
+/* ═══════════════════════════════════════════
+   I18N SYSTEM
+═══════════════════════════════════════════ */
+const T = {
+  btnNext:{ he:'המשך →', en:'Continue →' },
+  btnBack:{ he:'← חזרה', en:'← Back' },
+  progressLabels:{ he:['','פרטי העסקה','חופשה וחגים','סיום העסקה','דוח'], en:['','Employment','Vacation & Holidays','Termination','Report'] },
+  s0Title:{ he:'מחשבון גמר חשבון<br>עובד זר בסיעוד', en:'End-of-Employment<br>Settlement Calculator' },
+  s0Sub:{ he:'חישוב כל הרכיבים בסיום ההעסקה — בצורה פשוטה וברורה', en:'Calculate all components at end of employment — simply and clearly' },
+  disclaimerBox:{ he:'<strong>⚠ הבהרה חשובה:</strong> כלי זה הוא <strong>עזר לחישוב בלבד</strong> ואינו מהווה ייעוץ משפטי. המספרים המחושבים הם הערכה על בסיס הנתונים שהוזנו ואינם מחייבים. בכל מקרה של ספק, יש לפנות לעורך דין או ליועץ עבודה מוסמך.', en:'<strong>⚠ Important Notice:</strong> This tool is a <strong>calculation aid only</strong> and does not constitute legal advice. Results are estimates based on data entered and are not binding. When in doubt, consult a lawyer or licensed employment advisor.' },
+  disclaimerLabel:{ he:'קראתי והבנתי שזהו כלי עזר בלבד ואינו מחליף ייעוץ מקצועי', en:'I have read and understood that this is a calculation aid only and does not replace professional advice' },
+  s1Title:{ he:'פרטי העסקה', en:'Employment Details' },
+  s1Sub:{ he:'נתונים בסיסיים על תקופת ההעסקה והשכר', en:'Basic data about the employment period and salary' },
+  partiesTitle:{ he:'פרטי הצדדים', en:'Party Details' },
+  partiesSubtitle:{ he:'יופיעו בדוח לחתימה — לא נשמרים בשרת', en:'Shown on the signed report — not stored on any server' },
+  partiesBtnSkip:{ he:'דלג', en:'Skip' },
+  partiesBtnAdd:{ he:'הוסף', en:'Add' },
+  privacyTitle:{ he:'הגנת פרטיות — חשוב לדעת', en:'Privacy Notice' },
+  privacyText:{ he:'הפרטים שתזינו נשמרים <strong>בדפדפן שלכם בלבד</strong> (localStorage) ואינם מועברים לשום שרת. מחיקת היסטוריית הדפדפן תמחק גם את הנתונים.', en:'Details you enter are stored <strong>in your browser only</strong> (localStorage) and are never sent to any server. Clearing your browser history will also delete this data.' },
+  employeeSection:{ he:'פרטי העובד', en:'Employee Details' },
+  employerSection:{ he:'פרטי המעסיק', en:'Employer Details' },
+  labelEmpName:{ he:'שם מלא', en:'Full Name' },
+  labelPassport:{ he:'מספר דרכון', en:'Passport No.' },
+  labelEmprName:{ he:'שם המעסיק / משפחה', en:'Employer / Family Name' },
+  datesTitle:{ he:'תאריכי העסקה', en:'Employment Dates' },
+  labelStartDate:{ he:'תאריך תחילת עבודה', en:'Start Date' },
+  labelEndDate:{ he:'תאריך סיום עבודה', en:'End Date' },
+  salaryTitle:{ he:'שכר חודשי', en:'Monthly Salary' },
+  labelBaseSalary:{ he:'שכר בסיס חודשי', en:'Base Monthly Salary' },
+  pocketNone:{ he:'אין', en:'None' },
+  pocketYes:{ he:'יש', en:'Yes' },
+  pocketLabelAmt:{ he:'סכום מקדמה חודשי', en:'Monthly pocket money amount' },
+  unpaidNone:{ he:'אין', en:'None' },
+  unpaidYes:{ he:'יש', en:'Yes' },
+  s2Title:{ he:'חופשה, חגים והבראה', en:'Vacation, Holidays & Convalescence' },
+  s2Sub:{ he:'יתרות שנצברו ומה שולם עד כה', en:'Accrued balances and amounts already paid' },
+  vacTitle:{ he:'פדיון חופשה שנתית', en:'Annual Vacation Payout' },
+  vacSubtitle:{ he:'לפי יתרה מהתלוש ביום סיום העסקה', en:'Based on balance from final payslip' },
+  vacBalanceLabel:{ he:'יתרת ימי חופשה בסיום (מהתלוש)', en:'Remaining vacation days (from payslip)' },
+  vacBasisLabel:{ he:'שיטת חישוב שווי יום', en:'Day-value calculation method' },
+  vacRoundLabel:{ he:'עיגול יתרת ימים', en:'Rounding of remaining days' },
+  vacRoundDown:{ he:'עגל למטה', en:'Round down' },
+  vacRoundNone:{ he:'ללא עיגול', en:'No rounding' },
+  vacMissingAlert:{ he:'יתרת החופשה לא הוזנה — <strong>הדוח יופק ללא רכיב פדיון חופשה</strong>. ניתן לעדכן לפני הפקת הדוח.', en:'Vacation balance not entered — <strong>the report will be issued without a vacation payout component</strong>. You can update before generating the report.' },
+  holTitle:{ he:'דמי חגים', en:'Holiday Pay' },
+  holSubtitle:{ he:'9 ימי חג בשנה לפי ברירת מחדל', en:'Default: 9 holiday days per year' },
+  holMethodLabel:{ he:'שיטת חישוב', en:'Calculation method' },
+  holAccrual:{ he:'צבירה חודשית', en:'Monthly accrual' },
+  holActual:{ he:'חגים בפועל', en:'Actual holidays' },
+  holAnnualLabel:{ he:'מכסת חגים שנתית (ימים)', en:'Annual holiday quota (days)' },
+  holPaidLabel:{ he:'ימי חג ששולמו כבר', en:'Holiday days already paid' },
+  convTitle:{ he:'דמי הבראה', en:'Convalescence Pay' },
+  convRateLabel:{ he:'תעריף יום הבראה — מגזר פרטי (₪)', en:'Convalescence day rate — private sector (₪)' },
+  convPaidLabel:{ he:'ימי הבראה ששולמו כבר (סה"כ)', en:'Convalescence days already paid (total)' },
+  s3Title:{ he:'פרטי סיום העסקה', en:'Termination Details' },
+  s3Sub:{ he:'סיבת הסיום קובעת את הזכויות — קראו בעיון', en:'Reason for termination determines entitlements — read carefully' },
+  termReasonTitle:{ he:'סיבת סיום ההעסקה', en:'Reason for Termination' },
+  severanceTitle:{ he:'זכאות לפיצויי פיטורים', en:'Severance Pay Entitlement' },
+  sevYesBtn:{ he:'כן — זכאי', en:'Yes — Entitled' },
+  sevNoBtn:{ he:'לא — אינו זכאי', en:'No — Not Entitled' },
+  sevUnsureBtn:{ he:'לא בטוח', en:'Not Sure' },
+  noticeTitle:{ he:'הודעה מוקדמת', en:'Notice Period' },
+  lastSalTitle:{ he:'שכר אחרון שלא שולם', en:'Last Unpaid Salary' },
+  lastSalSubtitle:{ he:'שכר עד יום הסיום שטרם שולם', en:'Salary up to termination date, not yet paid' },
+  lastSalLabel:{ he:'סכום שכר אחרון שלא שולם (₪)', en:'Last unpaid salary amount (₪)' },
+  arrearsTitle:{ he:'חוב שכר — יום שבת / יום 7', en:'Wage Debt — Sabbath / Day 7' },
+  arrearsLabel:{ he:'סכום חוב שכר יום 7 (₪)', en:'Day 7 wage debt amount (₪)' },
+  arrearsNoteLabel:{ he:'הערה (אופציונלי)', en:'Note (optional)' },
+  offsetsTitle:{ he:'קיזוזים וניכויים', en:'Deductions & Offsets' },
+  offsetsSubtitle:{ he:'מקדמות ששולמו או ניכויים מוסכמים', en:'Advances paid or agreed deductions' },
+  offsetAdvLabel:{ he:'מקדמות / הלוואות שניתנו לעובד (₪)', en:'Advances / loans given to employee (₪)' },
+  offsetOtherLabel:{ he:'ניכויים אחרים מוסכמים (₪)', en:'Other agreed deductions (₪)' },
+  pensionTitle:{ he:'תשלום במקום פנסיה', en:'Payment in Lieu of Pension' },
+  pensionAlreadyLabel:{ he:'כמה כבר הופרש לעובד בפועל? (₪)', en:'How much has already been set aside? (₪)' },
+  pensionPreviewBtn:{ he:'פירוט הפרשה חודשית (תצוגה מקדימה)', en:'Monthly breakdown (preview)' },
+  s4Title:{ he:'דוח גמר חשבון', en:'Settlement Report' },
+  s4Sub:{ he:'חישוב מלא של כל הרכיבים — לייצוא ולהדפסה', en:'Full calculation of all components — for export and printing' },
+  btnPrint:{ he:'🖨 הדפס דוח', en:'🖨 Print Report' },
+  lineItemsTitle:{ he:'פירוט רכיבים', en:'Line Items Breakdown' },
+  pensionDetailTitle:{ he:'פירוט חישוב במקום פנסיה', en:'Pension Substitute Detail' },
+  pensionDetailSub:{ he:'לפי חודש — לחצו להרחבה', en:'By month — click to expand' },
+  netLabel:{ he:'לתשלום נטו', en:'Net Amount Due' },
+  assumptionsTitle:{ he:'הנחות החישוב', en:'Calculation Assumptions' },
+  sigTitle:{ he:'אישור גמר חשבון — לחתימה', en:'Settlement Confirmation — For Signature' },
+  sigText:{ he:'הצדדים מאשרים קבלת/תשלום הסכום הנקוב לעיל כגמר חשבון מלא ומוחלט בגין תקופת ההעסקה המצוינת.', en:'Both parties confirm receipt/payment of the above amount as full and final settlement for the stated employment period.' },
+  postStayLabel:{ he:'העובד ממשיך להתגורר בבית 7 ימים לאחר סיום העסקה (על פי חוק)', en:'Employee continues to reside at the home for 7 days after termination (as required by law)' },
+};
+
+const I18N_IDS = {
+  // id → {key, html?}
+  'btnNext':              {k:'btnNext'},
+  'btnBack':              {k:'btnBack'},
+  's0-title-el':          {k:'s0Title', html:true},
+  's0-sub-el':            {k:'s0Sub'},
+  'disclaimerBoxEl':      {k:'disclaimerBox', html:true},
+  's1-title-el':          {k:'s1Title'},
+  's1-sub-el':            {k:'s1Sub'},
+  'partiesTitle-el':      {k:'partiesTitle'},
+  'partiesSub-el':        {k:'partiesSubtitle'},
+  'partiesNone':          {k:'partiesBtnSkip'},
+  'partiesYes':           {k:'partiesBtnAdd'},
+  'privacyTitle-el':      {k:'privacyTitle'},
+  'privacyText-el':       {k:'privacyText', html:true},
+  'empSection-el':        {k:'employeeSection'},
+  'emprSection-el':       {k:'employerSection'},
+  'lbl-empName':          {k:'labelEmpName'},
+  'lbl-passport':         {k:'labelPassport'},
+  'lbl-emprName':         {k:'labelEmprName'},
+  'dates-title-el':       {k:'datesTitle'},
+  'lbl-startDate':        {k:'labelStartDate'},
+  'lbl-endDate':          {k:'labelEndDate'},
+  'salary-title-el':      {k:'salaryTitle'},
+  'lbl-baseSalary':       {k:'labelBaseSalary'},
+  'pmNone':               {k:'pocketNone'},
+  'pmYes':                {k:'pocketYes'},
+  'lbl-pocketAmt':        {k:'pocketLabelAmt'},
+  'ulNone':               {k:'unpaidNone'},
+  'ulYes':                {k:'unpaidYes'},
+  's2-title-el':          {k:'s2Title'},
+  's2-sub-el':            {k:'s2Sub'},
+  'vac-title-el':         {k:'vacTitle'},
+  'vac-sub-el':           {k:'vacSubtitle'},
+  'lbl-vacBalance':       {k:'vacBalanceLabel'},
+  'lbl-vacBasis':         {k:'vacBasisLabel'},
+  'lbl-vacRound':         {k:'vacRoundLabel'},
+  'vrDown':               {k:'vacRoundDown'},
+  'vrNone':               {k:'vacRoundNone'},
+  'vacMissingAlertSpan':  {k:'vacMissingAlert', html:true},
+  'hol-title-el':         {k:'holTitle'},
+  'hol-sub-el':           {k:'holSubtitle'},
+  'lbl-holMethod':        {k:'holMethodLabel'},
+  'hmAccrual':            {k:'holAccrual'},
+  'hmActual':             {k:'holActual'},
+  'lbl-holAnnual':        {k:'holAnnualLabel'},
+  'lbl-holPaid':          {k:'holPaidLabel'},
+  'conv-title-el':        {k:'convTitle'},
+  'lbl-convRate':         {k:'convRateLabel'},
+  'lbl-convPaid':         {k:'convPaidLabel'},
+  's3-title-el':          {k:'s3Title'},
+  's3-sub-el':            {k:'s3Sub'},
+  'termReasonTitle-el':   {k:'termReasonTitle'},
+  'severanceTitle-el':    {k:'severanceTitle'},
+  'sevYes':               {k:'sevYesBtn'},
+  'sevNo':                {k:'sevNoBtn'},
+  'sevUnsure':            {k:'sevUnsureBtn'},
+  'noticeTitle-el':       {k:'noticeTitle'},
+  'lastSalTitle-el':      {k:'lastSalTitle'},
+  'lastSalSub-el':        {k:'lastSalSubtitle'},
+  'lbl-lastSal':          {k:'lastSalLabel'},
+  'arrearsTitle-el':      {k:'arrearsTitle'},
+  'lbl-arrearsAmt':       {k:'arrearsLabel'},
+  'lbl-arrearsNote':      {k:'arrearsNoteLabel'},
+  'offsetsTitle-el':      {k:'offsetsTitle'},
+  'offsetsSub-el':        {k:'offsetsSubtitle'},
+  'lbl-offsetAdv':        {k:'offsetAdvLabel'},
+  'lbl-offsetOther':      {k:'offsetOtherLabel'},
+  'pensionTitle-el':      {k:'pensionTitle'},
+  'lbl-pensionAlready':   {k:'pensionAlreadyLabel'},
+  'pensionPreviewTriggerTxt':{k:'pensionPreviewBtn'},
+  's4-title-el':          {k:'s4Title'},
+  's4-sub-el':            {k:'s4Sub'},
+  'lineItemsTitle-el':    {k:'lineItemsTitle'},
+  'r_pensionDetailTitle-el':{k:'pensionDetailTitle'},
+  'r_pensionDetailSub-el':{k:'pensionDetailSub'},
+  'r_netLabel-el':        {k:'netLabel'},
+  'r_assumptionsTitle-el':{k:'assumptionsTitle'},
+  'r_sigTitle-el':        {k:'sigTitle'},
+  'r_sigTextEl':          {k:'sigText'},
+};
+
+function applyI18n(lang) {
+  const l = lang || 'he';
+  document.documentElement.dir  = l === 'he' ? 'rtl' : 'ltr';
+  document.documentElement.lang = l;
+
+  // Translate all elements with data-i18n attribute
+  document.querySelectorAll('[data-i18n]').forEach(el => {
+    const key = el.getAttribute('data-i18n');
+    if (!T[key]) return;
+    const val = T[key][l] ?? T[key]['he'];
+    // Preserve child elements (like <span class="required">)
+    // Only replace text nodes, not child elements
+    const childNodes = Array.from(el.childNodes);
+    const textNodes = childNodes.filter(n => n.nodeType === 3);
+    if (textNodes.length > 0) {
+      textNodes[0].textContent = val + (textNodes.length > 1 ? '' : '');
+    } else {
+      el.innerHTML = val;
+    }
+  });
+
+  // Translate all elements with ID in I18N_IDS map
+  Object.entries(I18N_IDS).forEach(([id, cfg]) => {
+    const el = document.getElementById(id);
+    if (!el || !T[cfg.k]) return;
+    const val = T[cfg.k][l] ?? T[cfg.k]['he'];
+    cfg.html ? (el.innerHTML = val) : (el.textContent = val);
+  });
+
+  // Disclaimer label (querySelector)
+  const dLbl = document.querySelector('label[for="disclaimerCheck"]');
+  if (dLbl) dLbl.textContent = T.disclaimerLabel[l];
+
+  // Post-stay label
+  const psLbl = document.querySelector('label[for="postStayCheck"]');
+  if (psLbl) psLbl.textContent = T.postStayLabel[l];
+
+  // Next/Back buttons
+  const btnNext = document.getElementById('btnNext');
+  const btnBack = document.getElementById('btnBack');
+  if (btnNext && btnNext.style.display !== 'none') btnNext.textContent = T.btnNext[l];
+  if (btnBack) btnBack.textContent = T.btnBack[l];
+
+  // Progress labels
+  if (T.progressLabels?.[l]) {
+    const newLabels = T.progressLabels[l];
+    progressLabels.splice(0, progressLabels.length, ...newLabels);
+    updateProgress();
+  }
+}
+
+function onDisclaimerChange(cb) {
+  state.disclaimerChecked = cb.checked;
+  updateNextButton();
+}
+
+/* ═══════════════════════════════════════════
+   PARTIES (OPTIONAL)
+═══════════════════════════════════════════ */
+function setPartiesSection(val) {
+  state.parties.active = (val === 'yes');
+  document.getElementById('partiesNone').classList.toggle('active', val === 'none');
+  document.getElementById('partiesYes').classList.toggle('active',  val === 'yes');
+  document.getElementById('partiesSectionBody').classList.toggle('hidden', val === 'none');
+  if (val === 'yes') loadPartiesFromStorage();
+}
+
+function saveParties() {
+  state.parties.employeeName     = document.getElementById('employeeName').value.trim();
+  state.parties.employeePassport = document.getElementById('employeePassport').value.trim();
+  state.parties.employerName     = document.getElementById('employerName').value.trim();
+  // Persist to localStorage (browser only, no server)
+  try {
+    localStorage.setItem('gamar_parties', JSON.stringify(state.parties));
+  } catch(e) {}
+}
+
+function loadPartiesFromStorage() {
+  try {
+    const saved = localStorage.getItem('gamar_parties');
+    if (!saved) return;
+    const p = JSON.parse(saved);
+    document.getElementById('employeeName').value     = p.employeeName     || '';
+    document.getElementById('employeePassport').value = p.employeePassport || '';
+    document.getElementById('employerName').value     = p.employerName     || '';
+    state.parties = { ...state.parties, ...p };
+  } catch(e) {}
+}
+
+/* ═══════════════════════════════════════════
+   SCREEN 1 — DATES
+═══════════════════════════════════════════ */
+function updateDates() {
+  const s = document.getElementById('startDate').value;
+  const e = document.getElementById('endDate').value;
+  state.startDate = s;
+  state.endDate = e;
+
+  const display = document.getElementById('durationDisplay');
+  const badge   = document.getElementById('durationBadge');
+  const errEl   = document.getElementById('dateError');
+
+  if (s && e) {
+    const sd = new Date(s), ed = new Date(e);
+    if (ed <= sd) {
+      errEl.classList.remove('hidden');
+      display.textContent = '—';
+      badge.style.display = 'none';
+    } else {
+      errEl.classList.add('hidden');
+      const dur = calcDuration(sd, ed);
+      display.textContent = formatDate(sd) + ' — ' + formatDate(ed);
+      badge.style.display = '';
+      badge.textContent = dur.text;
+    }
+  } else {
+    display.textContent = '—';
+    badge.style.display = 'none';
+    errEl.classList.add('hidden');
+  }
+  updateNextButton();
+  updateSummary();
+}
+
+function calcDuration(sd, ed) {
+  let years = ed.getFullYear() - sd.getFullYear();
+  let months = ed.getMonth() - sd.getMonth();
+  let days = ed.getDate() - sd.getDate();
+  if (days < 0) { months--; days += 30; }
+  if (months < 0) { years--; months += 12; }
+  const totalMonths = years * 12 + months;
+  let text = '';
+  if (years > 0) text += years + ' שנה ';
+  if (months > 0) text += months + ' חודש ';
+  if (days > 0 && totalMonths < 12) text += days + ' ימים';
+  return { years, months, days, totalMonths, text: text.trim() };
+}
+
+function formatDate(d) {
+  return d.toLocaleDateString('he-IL', { day:'2-digit', month:'2-digit', year:'numeric' });
+}
+
+/* ═══════════════════════════════════════════
+   SCREEN 1 — SALARY
+═══════════════════════════════════════════ */
+function updateSalaryCalc() {
+  const base = parseFloat(document.getElementById('baseSalary').value) || 0;
+  const pocket = state.pocketMoney.active ? (parseFloat(document.getElementById('pocketAmount').value) || 0) : 0;
+  const type = state.pocketMoney.type;
+
+  state.baseSalary = base;
+  state.pocketMoney.amount = pocket;
+
+  // Determinative salary
+  let determinative = base;
+  if (state.pocketMoney.active && type === 'addition') {
+    determinative = base + pocket;
+  }
+  // If type='included', base already contains pocket money, no change
+  state.determinativeSalary = determinative;
+
+  const daily = determinative > 0 ? (determinative / 25) : 0;
+
+  // Min wage check
+  const hintEl = document.getElementById('minWageHint');
+  const alertEl = document.getElementById('minWageAlert');
+  const alertTxt = document.getElementById('minWageAlertText');
+  if (base > 0 && base < MIN_WAGE) {
+    alertEl.classList.remove('hidden');
+    alertTxt.textContent = `השכר שהוזן (₪${fmtNum(base)}) נמוך משכר המינימום הנוכחי (₪${fmtNum(MIN_WAGE)} לחודש). ודאו שהנתון נכון.`;
+    hintEl.textContent = '';
+  } else if (base >= MIN_WAGE) {
+    alertEl.classList.add('hidden');
+    hintEl.textContent = '';
+  }
+
+  // Live summary
+  document.getElementById('salaryTotal').textContent = determinative > 0 ? '₪ ' + fmtNum(determinative) : '₪ 0';
+  document.getElementById('salaryDailyLine').textContent = daily > 0
+    ? `שכר יומי = ${fmtNum(determinative)} ÷ 25 = ₪${daily.toFixed(2)}`
+    : 'שכר יומי = —';
+
+  updateNextButton();
+  updateSummary();
+}
+
+function fmtNum(n) {
+  return Number(n).toLocaleString('he-IL', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+}
+
+/* ═══════════════════════════════════════════
+   SALARY MODE: MANUAL vs MIN-WAGE
+═══════════════════════════════════════════ */
+function setSalaryMode(mode) {
+  state.salaryMode = mode;
+  document.getElementById('smManual').classList.toggle('active', mode === 'manual');
+  document.getElementById('smMinWage').classList.toggle('active', mode === 'minwage');
+  document.getElementById('salaryManualGroup').classList.toggle('hidden', mode !== 'manual');
+  document.getElementById('salaryMinWageGroup').classList.toggle('hidden', mode !== 'minwage');
+  if (mode === 'minwage') {
+    const w = getEffectiveMinWage();
+    document.getElementById('baseSalary').value = w;
+    updateMinWageDisplay(w);
+  }
+  updateSalaryCalc();
+}
+
+function getEffectiveMinWage() {
+  // Check localStorage override first
+  const stored = localStorage.getItem('minWageOverride');
+  if (stored) {
+    const obj = JSON.parse(stored);
+    return obj.wage;
+  }
+  return MIN_WAGE;
+}
+
+function updateMinWageDisplay(w) {
+  const dispEl = document.getElementById('minWageDisplay');
+  const dateEl = document.getElementById('minWageEffectiveDate');
+  const verEl  = document.getElementById('minWageLastVerified');
+  const srcEl  = document.getElementById('minWageSource');
+  if (!dispEl) return;
+
+  dispEl.textContent = '₪' + Number(w).toLocaleString('he-IL', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+
+  const stored = localStorage.getItem('minWageOverride');
+  if (stored) {
+    const obj = JSON.parse(stored);
+    dateEl.textContent  = 'עודכן ידנית';
+    verEl.textContent   = 'אומת בתאריך ' + obj.date;
+    srcEl.innerHTML     = '⚠ ערך עודכן ידנית — <button onclick="resetMinWageOverride()" style="background:none;border:none;color:var(--err);font-size:11px;cursor:pointer;text-decoration:underline">אפס לברירת מחדל</button>';
+  } else {
+    // Find matching row in history table
+    const today = new Date();
+    let label = '';
+    for (let i = MIN_WAGE_HISTORY.length - 1; i >= 0; i--) {
+      if (today >= new Date(MIN_WAGE_HISTORY[i].from)) {
+        const d = new Date(MIN_WAGE_HISTORY[i].from);
+        label = 'בתוקף מ' + d.toLocaleDateString('he-IL', {month:'long', year:'numeric'});
+        break;
+      }
+    }
+    dateEl.textContent = label;
+    verEl.textContent  = 'טבלה מובנית בגרסה זו';
+    srcEl.innerHTML    = 'מקור: משרד העבודה · <button onclick="openMinWageCheck()" style="background:none;border:none;color:var(--accent);font-size:11px;cursor:pointer;text-decoration:underline">בדוק עדכון ב-gov.il</button>';
+  }
+}
+
+function openMinWageCheck() {
+  window.open('https://www.gov.il/he/pages/minimum-wage?chapterIndex=2', '_blank');
+  // Open the override panel so user can update easily after checking
+  document.getElementById('minWageOverrideBody').classList.add('open');
+  document.getElementById('minWageOverrideTrigger').classList.add('open');
+}
+
+function toggleMinWageOverride() {
+  const body    = document.getElementById('minWageOverrideBody');
+  const trigger = document.getElementById('minWageOverrideTrigger');
+  const isOpen  = body.classList.contains('open');
+  body.classList.toggle('open', !isOpen);
+  trigger.classList.toggle('open', !isOpen);
+}
+
+function applyMinWageOverride() {
+  const val = parseFloat(document.getElementById('minWageOverrideInput').value);
+  if (!val || val < 1000) { alert('ערך לא תקין — הזינו שכר חודשי בש"ח (לדוגמה: 6443.85)'); return; }
+  const today = new Date().toLocaleDateString('he-IL');
+  localStorage.setItem('minWageOverride', JSON.stringify({ wage: val, date: today }));
+  document.getElementById('baseSalary').value = val;
+  updateMinWageDisplay(val);
+  updateSalaryCalc();
+  // Also update MIN_WAGE constant in memory
+  window._customMinWage = val;
+  alert(`✓ שכר המינימום עודכן ל-₪${val.toLocaleString('he-IL')} ונשמר בדפדפן זה.`);
+}
+
+function resetMinWageOverride() {
+  localStorage.removeItem('minWageOverride');
+  window._customMinWage = null;
+  document.getElementById('baseSalary').value = MIN_WAGE;
+  updateMinWageDisplay(MIN_WAGE);
+  updateSalaryCalc();
+}
+
+function initSalaryMode() {
+  // On page load: check localStorage for override, set default mode
+  state.salaryMode = state.salaryMode || 'minwage';
+  setSalaryMode(state.salaryMode);
+}
+
+/* ═══════════════════════════════════════════
+   POCKET MONEY
+═══════════════════════════════════════════ */
+function setPocketMoney(val) {
+  state.pocketMoney.active = (val === 'yes');
+  document.getElementById('pmNone').classList.toggle('active', val === 'none');
+  document.getElementById('pmYes').classList.toggle('active', val === 'yes');
+  document.getElementById('pocketMoneyBody').classList.toggle('hidden', val === 'none');
+  updateSalaryCalc();
+}
+
+function selectPocketType(type) {
+  state.pocketMoney.type = type;
+  document.getElementById('rcIncluded').classList.toggle('selected', type === 'included');
+  document.getElementById('rcAddition').classList.toggle('selected', type === 'addition');
+  document.getElementById('ptIncluded').checked = (type === 'included');
+  document.getElementById('ptAddition').checked = (type === 'addition');
+  updateSalaryCalc();
+}
+
+/* ═══════════════════════════════════════════
+   SALARY HISTORY
+═══════════════════════════════════════════ */
+function toggleHistory() {
+  const body = document.getElementById('historyBody');
+  const trigger = document.getElementById('historyTrigger');
+  const isOpen = body.classList.contains('open');
+  body.classList.toggle('open', !isOpen);
+  trigger.classList.toggle('open', !isOpen);
+}
+
+let historyIdCounter = 0;
+function addSalaryHistory() {
+  const id = historyIdCounter++;
+  state.salaryHistory.push({ id, from: '', salary: 0 });
+  renderSalaryHistory();
+}
+
+function renderSalaryHistory() {
+  const list = document.getElementById('salaryHistoryList');
+  list.innerHTML = '';
+  state.salaryHistory.forEach((item, idx) => {
+    const row = document.createElement('div');
+    row.className = 'dynamic-list-item dynamic-list-item-2col';
+    row.innerHTML = `
+      <input type="date" class="input" style="height:36px;font-size:13px"
+        value="${item.from}" placeholder="מתאריך"
+        onchange="updateHistoryField(${idx},'from',this.value)">
+      <div class="input-prefix-wrap">
+        <span class="prefix" style="font-size:13px">₪</span>
+        <input type="number" class="input" style="height:36px;font-size:13px;padding-right:28px"
+          value="${item.salary || ''}" placeholder="שכר חודשי"
+          oninput="updateHistoryField(${idx},'salary',this.value)">
+      </div>
+      <button class="list-remove-btn" onclick="removeSalaryHistory(${idx})">✕</button>
+    `;
+    list.appendChild(row);
+  });
+}
+
+function updateHistoryField(idx, field, val) {
+  state.salaryHistory[idx][field] = field === 'salary' ? (parseFloat(val) || 0) : val;
+}
+
+function removeSalaryHistory(idx) {
+  state.salaryHistory.splice(idx, 1);
+  renderSalaryHistory();
+}
+
+/* ═══════════════════════════════════════════
+   UNPAID LEAVE
+═══════════════════════════════════════════ */
+function setUnpaidLeave(val) {
+  state.unpaidLeave.active = (val === 'yes');
+  document.getElementById('ulNone').classList.toggle('active', val === 'none');
+  document.getElementById('ulYes').classList.toggle('active', val === 'yes');
+  document.getElementById('unpaidLeaveBody').classList.toggle('hidden', val === 'none');
+  if (val === 'yes' && state.unpaidLeave.periods.length === 0) {
+    addUnpaidLeave();
+  }
+  updateUnpaidSummary();
+}
+
+let unpaidIdCounter = 0;
+function addUnpaidLeave() {
+  const id = unpaidIdCounter++;
+  state.unpaidLeave.periods.push({ id, from: '', to: '' });
+  renderUnpaidLeave();
+}
+
+function renderUnpaidLeave() {
+  const list = document.getElementById('unpaidLeaveList');
+  list.innerHTML = '';
+  state.unpaidLeave.periods.forEach((item, idx) => {
+    const row = document.createElement('div');
+    row.className = 'dynamic-list-item dynamic-list-item-2col';
+    row.innerHTML = `
+      <input type="date" class="input" style="height:36px;font-size:13px"
+        value="${item.from}"
+        onchange="updateUnpaidField(${idx},'from',this.value)">
+      <input type="date" class="input" style="height:36px;font-size:13px"
+        value="${item.to}"
+        onchange="updateUnpaidField(${idx},'to',this.value)">
+      <button class="list-remove-btn" onclick="removeUnpaidLeave(${idx})">✕</button>
+    `;
+    list.appendChild(row);
+  });
+  updateUnpaidSummary();
+}
+
+function updateUnpaidField(idx, field, val) {
+  state.unpaidLeave.periods[idx][field] = val;
+  updateUnpaidSummary();
+}
+
+function removeUnpaidLeave(idx) {
+  state.unpaidLeave.periods.splice(idx, 1);
+  renderUnpaidLeave();
+}
+
+function updateUnpaidSummary() {
+  if (!state.unpaidLeave.active) return;
+  let totalDays = 0;
+  let totalFullMonths = 0;
+  const valid = [];
+
+  state.unpaidLeave.periods.forEach(p => {
+    if (!p.from || !p.to) return;
+    const fd = new Date(p.from), td = new Date(p.to);
+    if (td <= fd) return;
+    const days = Math.round((td - fd) / (1000*60*60*24));
+    totalDays += days;
+    const dur = calcDuration(fd, td);
+    totalFullMonths += dur.years * 12 + dur.months;
+    valid.push({ from: formatDate(fd), to: formatDate(td), days, months: dur.years*12+dur.months });
+  });
+
+  const summaryEl = document.getElementById('unpaidSummary');
+  const summaryTxt = document.getElementById('unpaidSummaryText');
+
+  if (valid.length === 0 || totalDays === 0) {
+    summaryEl.classList.remove('visible');
+    return;
+  }
+
+  summaryEl.classList.add('visible');
+  let html = `<strong>סה"כ חל"ת:</strong> ${totalDays} ימים קלנדריים`;
+  if (totalFullMonths > 0) html += ` · <strong>${totalFullMonths} חודשים מלאים</strong> יינוכו מהוותק לחישוב הודעה מוקדמת`;
+  summaryTxt.innerHTML = html;
+  updateSummary();
+}
+
+/* ═══════════════════════════════════════════
+   VALIDATION & SUMMARY
+═══════════════════════════════════════════ */
+function validateScreen1() {
+  const s = document.getElementById('startDate').value;
+  const e = document.getElementById('endDate').value;
+  const b = parseFloat(document.getElementById('baseSalary').value) || 0;
+  if (!s || !e) return false;
+  if (new Date(e) <= new Date(s)) return false;
+  if (b <= 0) return false;
+  return true;
+}
+
+function updateSummary() {
+  if (state.screen !== 1) return;
+  const s = document.getElementById('startDate').value;
+  const e = document.getElementById('endDate').value;
+  const base = parseFloat(document.getElementById('baseSalary').value) || 0;
+  const pocket = state.pocketMoney.active ? (parseFloat(document.getElementById('pocketAmount').value) || 0) : 0;
+  const type = state.pocketMoney.type;
+  let det = base;
+  if (state.pocketMoney.active && type === 'addition') det = base + pocket;
+
+  const card = document.getElementById('summaryCard');
+  if (!s || !e || base <= 0) { card.style.display = 'none'; return; }
+  if (new Date(e) <= new Date(s)) { card.style.display = 'none'; return; }
+
+  card.style.display = '';
+  const dur = calcDuration(new Date(s), new Date(e));
+  document.getElementById('summaryPeriod').textContent = dur.text || '< חודש';
+  document.getElementById('summaryWage').textContent = '₪ ' + fmtNum(det);
+  document.getElementById('summaryDaily').textContent = '₪ ' + (det/25).toFixed(2) + ' / יום';
+
+  let ul = 'אין';
+  if (state.unpaidLeave.active && state.unpaidLeave.periods.length > 0) {
+    let totalDays = 0;
+    state.unpaidLeave.periods.forEach(p => {
+      if (!p.from || !p.to) return;
+      const fd = new Date(p.from), td = new Date(p.to);
+      if (td > fd) totalDays += Math.round((td-fd)/(1000*60*60*24));
+    });
+    if (totalDays > 0) ul = totalDays + ' ימים';
+  }
+  document.getElementById('summaryUnpaid').textContent = ul;
+}
+
+/* ═══════════════════════════════════════════
+   SCREEN 2 — INIT
+═══════════════════════════════════════════ */
+function initScreen2() {
+  buildConvTable();
+  updateConvSeniority();
+  calcVacation();
+  calcHolidays();
+  calcConvalescence();
+  highlightVacRefRow();
+}
+
+/* מחזיר שכר מינימום לפי תאריך */
+function getMinWageForDate(dateStr) {
+  if (!dateStr) return MIN_WAGE;
+  const d = new Date(dateStr);
+  let wage = MIN_WAGE_HISTORY[0].wage;
+  for (const row of MIN_WAGE_HISTORY) {
+    if (d >= new Date(row.from)) wage = row.wage;
+    else break;
+  }
+  return wage;
+}
+
+/* מחזיר מערך תקופות שכר מינימום בטווח תאריכים
+   [{from, to, wage}, ...] — משמש למילוי אוטומטי */
+function getMinWageSegments(startStr, endStr) {
+  const start = new Date(startStr);
+  const end   = new Date(endStr);
+  const segs  = [];
+  for (let i = 0; i < MIN_WAGE_HISTORY.length; i++) {
+    const segStart = new Date(MIN_WAGE_HISTORY[i].from);
+    const segEnd   = i + 1 < MIN_WAGE_HISTORY.length
+      ? new Date(MIN_WAGE_HISTORY[i + 1].from)
+      : new Date('2099-01-01');
+    if (segEnd <= start || segStart >= end) continue;
+    segs.push({
+      from:  formatDate(segStart < start ? start : segStart),
+      to:    formatDate(segEnd > end ? end : segEnd),
+      wage:  MIN_WAGE_HISTORY[i].wage,
+    });
+  }
+  return segs;
+}
+
+function formatDate(d) {
+  return d.toISOString().split('T')[0];
+}
+
+function autoFillMinWageHistory() {
+  const startStr = document.getElementById('startDate').value;
+  const endStr   = document.getElementById('endDate').value;
+  if (!startStr || !endStr) {
+    alert('יש להזין תאריכי העסקה לפני מילוי אוטומטי.');
+    return;
+  }
+  const segs = getMinWageSegments(startStr, endStr);
+  if (segs.length <= 1) {
+    alert('לא נמצאו עדכוני שכר מינימום בתקופת ההעסקה — השכר היה אחיד לכל התקופה.');
+    return;
+  }
+  // First segment sets baseSalary
+  document.getElementById('baseSalary').value = segs[0].wage;
+  // Remaining segments go to history
+  state.salaryHistory = [];
+  historyIdCounter = 0;
+  for (let i = 1; i < segs.length; i++) {
+    const id = ++historyIdCounter;
+    state.salaryHistory.push({ id, from: segs[i].from, salary: segs[i].wage });
+  }
+  renderSalaryHistory();
+  // Open the collapsible
+  document.getElementById('historyBody').classList.add('open');
+  document.getElementById('historyTrigger').classList.add('open');
+  updateSalaryCalc();
+}
+
+function toggleVacRef() {
+  const body    = document.getElementById('vacRefBody');
+  const trigger = document.getElementById('vacRefTrigger');
+  const isOpen  = body.classList.contains('open');
+  body.classList.toggle('open', !isOpen);
+  trigger.classList.toggle('open', !isOpen);
+}
+
+function highlightVacRefRow() {
+  const sy = getServiceYears();
+  const rows = document.querySelectorAll('#vacRefBody tbody tr');
+  rows.forEach(r => r.style.background = '');
+  if (!rows.length) return;
+  let idx = 0;
+  if (sy >= 8) idx = 3;
+  else if (sy >= 7) idx = 2;
+  else if (sy >= 6) idx = 1;
+  else idx = 0;
+  if (rows[idx]) rows[idx].style.background = 'var(--ok-bg)';
+}
+
+/* ─── helpers ─── */
+function getDeterminativeSalary() {
+  const base = parseFloat(document.getElementById('baseSalary').value) || 0;
+  const pocket = state.pocketMoney.active
+    ? (parseFloat(document.getElementById('pocketAmount').value) || 0) : 0;
+  if (state.pocketMoney.active && state.pocketMoney.type === 'addition') return base + pocket;
+  return base;
+}
+
+function getServiceYears() {
+  if (!state.startDate || !state.endDate) return 0;
+  const sd = new Date(state.startDate), ed = new Date(state.endDate);
+  if (ed <= sd) return 0;
+  // subtract unpaid leave days
+  let unpaidDays = 0;
+  if (state.unpaidLeave.active) {
+    state.unpaidLeave.periods.forEach(p => {
+      if (!p.from || !p.to) return;
+      const fd = new Date(p.from), td = new Date(p.to);
+      if (td > fd) unpaidDays += Math.round((td - fd) / 86400000);
+    });
+  }
+  const totalDays = Math.round((ed - sd) / 86400000) - unpaidDays;
+  return totalDays / 365.25;
+}
+
+function getServiceMonths() {
+  if (!state.startDate || !state.endDate) return 0;
+  const sd = new Date(state.startDate), ed = new Date(state.endDate);
+  if (ed <= sd) return 0;
+  // months ignoring unpaid leave full months
+  let unpaidMonths = 0;
+  if (state.unpaidLeave.active) {
+    state.unpaidLeave.periods.forEach(p => {
+      if (!p.from || !p.to) return;
+      const fd = new Date(p.from), td = new Date(p.to);
+      if (td > fd) {
+        const dur = calcDuration(fd, td);
+        unpaidMonths += dur.years * 12 + dur.months;
+      }
+    });
+  }
+  const dur = calcDuration(sd, ed);
+  return Math.max(0, dur.years * 12 + dur.months - unpaidMonths);
+}
+
+/* ─── VACATION ─── */
+function setVacBasis(basis) {
+  state.vacation.basis = basis;
+  document.getElementById('vbNet').classList.toggle('active', basis === 'net');
+  document.getElementById('vbCal').classList.toggle('active', basis === 'calendar');
+  document.getElementById('vacBasisHint').textContent = basis === 'net'
+    ? 'שיטת ÷25 — לפי ימי עבודה בפועל (ללא שבת). המקובלת יותר.'
+    : 'שיטת ÷30 — לפי ימי קלנדר. מקטינה מעט את שווי היום.';
+  calcVacation();
+}
+
+function setVacRounding(r) {
+  state.vacation.rounding = r;
+  document.getElementById('vrDown').classList.toggle('active', r === 'down');
+  document.getElementById('vrNone').classList.toggle('active', r === 'none');
+  calcVacation();
+}
+
+function calcVacation() {
+  const balRaw = document.getElementById('vacBalance').value;
+  const det = getDeterminativeSalary();
+  const divisor = state.vacation.basis === 'net' ? 25 : 30;
+  const dayVal = det / divisor;
+
+  // show/hide missing alert
+  const missingAlert = document.getElementById('vacMissingAlert');
+  const summaryEl    = document.getElementById('vacLiveSummary');
+  const badge        = document.getElementById('vacResultBadge');
+
+  if (balRaw === '' || balRaw === null) {
+    state.vacation.balance = null;
+    missingAlert.classList.remove('hidden');
+    summaryEl.style.display = 'none';
+    badge.style.display = 'none';
+    updateS2Summary();
+    return;
+  }
+
+  missingAlert.classList.add('hidden');
+  let bal = parseFloat(balRaw) || 0;
+  if (state.vacation.rounding === 'down') bal = Math.floor(bal);
+
+  // ── 3-YEAR CAP: ניתן לפדות רק 3 שנים קלנדריות אחרונות + שנה שוטפת ──
+  const sy = getServiceYears();
+  const maxRedeemableYears = Math.min(sy, 3); // max 3 years retroactive
+  const annualDays = 14; // ימי נטו ממוצע בשנים 1-5
+  const capDays = Math.ceil(maxRedeemableYears * annualDays);
+  const cappedBal = Math.min(bal, capDays);
+  const capApplied = sy > 3 && bal > capDays;
+
+  state.vacation.balance = cappedBal;
+  state.vacation.rawBalance = bal;
+  state.vacation.capApplied = capApplied;
+  state.vacation.capDays = capDays;
+
+  const total = cappedBal * dayVal;
+  summaryEl.style.display = '';
+  document.getElementById('vacTotal').textContent = '₪ ' + fmtNum(total);
+  document.getElementById('vacCalcLine').textContent =
+    `${cappedBal} ימים × ₪${dayVal.toFixed(2)} (${det.toLocaleString('he-IL')}÷${divisor})` +
+    (capApplied ? ` [תקרה: ${capDays} ימים]` : '');
+
+  // Show/hide cap warning
+  let capWarn = document.getElementById('vacCapWarn');
+  if (!capWarn) {
+    capWarn = document.createElement('div');
+    capWarn.id = 'vacCapWarn';
+    capWarn.className = 'alert alert-warn mt-8';
+    capWarn.innerHTML = '<span class="alert-icon">⚠</span><span id="vacCapWarnText"></span>';
+    summaryEl.parentNode.insertBefore(capWarn, summaryEl.nextSibling);
+  }
+  if (capApplied) {
+    document.getElementById('vacCapWarnText').innerHTML =
+      `יתרת התלוש (${bal} ימים) עולה על תקרת הפדיון החוקית: <strong>${capDays} ימים</strong> (3 שנים אחרונות בלבד). החישוב מבוצע על ${cappedBal} ימים.`;
+    capWarn.classList.remove('hidden');
+  } else {
+    capWarn.classList.add('hidden');
+  }
+
+  badge.style.display = '';
+  badge.textContent = '₪ ' + fmtNum(total);
+  updateS2Summary();
+}
+
+/* ─── HOLIDAYS ─── */
+function setHolPaidMode(mode) {
+  state.holidays.paidMode = mode;
+  const isRealtime = mode === 'realtime';
+  document.getElementById('holPaidRealtime').classList.toggle('active', isRealtime);
+  document.getElementById('holPaidPartial').classList.toggle('active', !isRealtime);
+  document.getElementById('holPaidGroup').classList.toggle('hidden', isRealtime);
+  document.getElementById('holPaidModeHint').textContent = isRealtime
+    ? '✓ כל ימי החג שולמו במהלך ההעסקה — אין חוב'
+    : 'הזינו כמה ימי חג שולמו בפועל';
+  calcHolidays();
+}
+
+function setHolidayMethod(method) {
+  state.holidays.method = method;
+  document.getElementById('hmAccrual').classList.toggle('active', method === 'accrual');
+  document.getElementById('hmActual').classList.toggle('active', method === 'actual');
+  document.getElementById('holMethodHint').textContent = method === 'accrual'
+    ? 'צבירה חודשית — מחשב פרו-רטה לפי חודשי עבודה בפועל (ללא שבתות בחודשים חלקיים)'
+    : 'חגים בפועל — לפי מספר ימי חג שחלו בתקופת ההעסקה';
+  document.getElementById('holOverrideGroup').classList.toggle('hidden', method === 'accrual');
+  calcHolidays();
+}
+
+function calcHolidays() {
+  const det      = getDeterminativeSalary();
+  const dayVal   = det / 25;
+  const annual   = parseFloat(document.getElementById('holAnnual').value) || 9;
+  const isRealtime = state.holidays.paidMode === 'realtime';
+  const paid     = isRealtime ? null : (parseFloat(document.getElementById('holPaid').value) || 0);
+  const overrideVal = document.getElementById('holOverride').value;
+  const months   = getServiceMonths();
+
+  state.holidays.annualDays = annual;
+  state.holidays.paidDays   = paid;
+  state.holidays.override   = overrideVal !== '' ? parseFloat(overrideVal) : null;
+
+  let accrued = 0;
+  if (state.holidays.method === 'accrual') {
+    accrued = dayVal * annual * (months / 12);
+  } else {
+    const payable = state.holidays.override !== null
+      ? state.holidays.override
+      : annual * (months / 12);
+    accrued = payable * dayVal;
+  }
+
+  let due = 0;
+  let paidLine = '';
+  if (isRealtime) {
+    due = 0;
+    paidLine = ' — שולמו בזמן אמת';
+  } else {
+    due = Math.max(0, accrued - paid * dayVal);
+    paidLine = paid > 0 ? ` − ${paid} ימים ששולמו` : '';
+  }
+
+  const summaryEl = document.getElementById('holLiveSummary');
+  const badge     = document.getElementById('holResultBadge');
+
+  if (det > 0) {
+    summaryEl.style.display = '';
+    badge.style.display = '';
+    document.getElementById('holTotal').textContent = '₪ ' + fmtNum(due);
+    badge.textContent = isRealtime ? '₪ 0 (שולמו)' : '₪ ' + fmtNum(due);
+    document.getElementById('holCalcLine').textContent = isRealtime
+      ? `${months.toFixed(1)} חודשים × ${annual} ימים÷12 — שולמו בזמן אמת, אין חוב`
+      : `${months.toFixed(1)} חודשים × ${annual} ימים÷12 × ₪${dayVal.toFixed(2)}${paidLine}`;
+  } else {
+    summaryEl.style.display = 'none';
+    badge.style.display = 'none';
+  }
+  updateS2Summary();
+}
+
+/* ─── CONVALESCENCE TABLE & CALC ─── */
+const CONV_TABLE = [
+  { fromY:1,  toY:1,   days:5  },
+  { fromY:2,  toY:3,   days:6  },
+  { fromY:4,  toY:10,  days:7  },
+  { fromY:11, toY:15,  days:8  },
+  { fromY:16, toY:19,  days:9  },
+  { fromY:20, toY:999, days:10 },
+];
+
+function buildConvTable() {
+  const tbody = document.getElementById('convTableRows');
+  tbody.innerHTML = '';
+  CONV_TABLE.forEach(row => {
+    const tr = document.createElement('tr');
+    const label = row.toY === 999 ? `${row.fromY}+` : row.fromY === row.toY ? `שנה ${row.fromY}` : `שנים ${row.fromY}–${row.toY}`;
+    tr.innerHTML = `
+      <td style="padding:7px 10px;border-bottom:1px solid var(--border-light)">${label}</td>
+      <td style="padding:7px 10px;border-bottom:1px solid var(--border-light);text-align:center;font-weight:700;color:var(--accent)">${row.days} ימים</td>
+    `;
+    tbody.appendChild(tr);
+  });
+}
+
+function toggleConvTable() {
+  const body    = document.getElementById('convTableBody');
+  const trigger = document.getElementById('convTableTrigger');
+  const isOpen  = body.classList.contains('open');
+  body.classList.toggle('open', !isOpen);
+  trigger.classList.toggle('open', !isOpen);
+}
+
+function getConvEntitledDays(serviceYears) {
+  // Pro-rata: sum full years + fraction of next year
+  const completed = Math.floor(serviceYears);
+  const fraction  = serviceYears - completed;
+  let total = 0;
+  for (let y = 1; y <= completed; y++) {
+    total += convDaysForYear(y);
+  }
+  if (fraction > 0 && completed >= 1) {
+    total += fraction * convDaysForYear(completed + 1);
+  } else if (completed === 0 && serviceYears > 0) {
+    // less than 1 year — pro-rata of year 1
+    total = fraction * convDaysForYear(1);
+  }
+  return total;
+}
+
+function convDaysForYear(y) {
+  for (const row of CONV_TABLE) {
+    if (y >= row.fromY && y <= row.toY) return row.days;
+  }
+  return 10;
+}
+
+function updateConvSeniority() {
+  const sy = getServiceYears();
+  const syForConv = Math.min(sy, 7); // 7-year retroactive limit
+  const infoEl  = document.getElementById('convSeniorityInfoText');
+  const labelEl = document.getElementById('convSeniorityLabel');
+
+  if (sy <= 0) {
+    infoEl.textContent = 'הזינו תאריכי העסקה במסך 1 כדי לחשב ותק אוטומטי.';
+    labelEl.textContent = 'לפי ותק ותעריף ₪418';
+    document.getElementById('convYearsBreakdown').style.display = 'none';
+    document.getElementById('convPaidFallback').style.display = '';
+    return;
+  }
+  const entitled = getConvEntitledDays(syForConv);
+  const capNote  = sy > 7 ? ` (מוגבל ל-7 שנות ותק רטרואקטיבי מתוך ${sy.toFixed(1)})` : '';
+  infoEl.innerHTML =
+    `ותק: <strong>${sy.toFixed(2)} שנים</strong>${capNote} → זכאות: <strong>${entitled.toFixed(2)} ימי הבראה</strong>`;
+  labelEl.textContent = `${sy.toFixed(1)} שנות ותק · ${entitled.toFixed(1)} ימים (עד 7 שנות רטרו)`;
+
+  buildConvYearsTable(sy);
+}
+
+// state tracker for per-year paid days
+if (!window._convYearsPaid) window._convYearsPaid = {};
+
+function buildConvYearsTable(sy) {
+  const breakdown = document.getElementById('convYearsBreakdown');
+  const fallback  = document.getElementById('convPaidFallback');
+  if (sy < 1) { breakdown.style.display = 'none'; fallback.style.display = ''; return; }
+
+  breakdown.style.display = '';
+  fallback.style.display  = 'none';
+
+  const tbody   = document.getElementById('convYearsRows');
+  const maxYear = Math.min(Math.ceil(sy), 7);
+  tbody.innerHTML = '';
+
+  for (let y = 1; y <= maxYear; y++) {
+    const daysEntitled = convDaysForYear(y);
+    const fracYear = y === Math.ceil(sy) && sy % 1 > 0
+      ? (sy % 1)
+      : 1;
+    const daysProRata = parseFloat((daysEntitled * fracYear).toFixed(2));
+    const paid = window._convYearsPaid[y] !== undefined ? window._convYearsPaid[y] : 0;
+    const debt  = Math.max(0, daysProRata - paid);
+    const isPartial = fracYear < 1;
+
+    const tr = document.createElement('tr');
+    tr.style.borderBottom = '1px solid var(--border-light)';
+    tr.innerHTML = `
+      <td style="padding:7px 10px">
+        שנה ${y}${isPartial ? ` <span style="color:var(--ink-3);font-size:10px">(${Math.round(fracYear*12)} חודשים)</span>` : ''}
+      </td>
+      <td style="padding:7px 10px;text-align:center;font-weight:600;color:var(--accent)">${daysProRata}</td>
+      <td style="padding:7px 10px;text-align:center">
+        <input type="number" value="${paid}" min="0" max="${daysProRata}" step="0.5"
+          style="width:60px;border:1px solid var(--border);border-radius:4px;padding:4px 6px;text-align:center;font-size:12px"
+          onchange="setConvYearPaid(${y}, this.value, ${daysProRata})">
+      </td>
+      <td style="padding:7px 10px;text-align:center;font-weight:700;color:${debt > 0 ? 'var(--err)' : 'var(--ok)'}">${debt.toFixed(2)}</td>
+    `;
+    tbody.appendChild(tr);
+  }
+  updateConvYearsTotals(maxYear, sy);
+}
+
+function setConvYearPaid(year, val, max) {
+  const v = Math.min(parseFloat(val) || 0, max);
+  window._convYearsPaid[year] = v;
+  buildConvYearsTable(getServiceYears());
+  calcConvalescence();
+}
+
+function updateConvYearsTotals(maxYear, sy) {
+  let totalEntitled = 0, totalPaid = 0;
+  for (let y = 1; y <= maxYear; y++) {
+    const fracYear = y === Math.ceil(sy) && sy % 1 > 0 ? (sy % 1) : 1;
+    totalEntitled += convDaysForYear(y) * fracYear;
+    totalPaid += window._convYearsPaid[y] || 0;
+  }
+  const debt = Math.max(0, totalEntitled - totalPaid);
+  document.getElementById('convTotalPaidDays').textContent = totalPaid.toFixed(2);
+  document.getElementById('convTotalDebtDays').textContent = debt.toFixed(2);
+}
+
+function calcConvalescence() {
+  const sy    = getServiceYears();
+  const syForConv = Math.min(sy, 7); // 7-year retroactive limit
+  const rate  = parseFloat(document.getElementById('convDayRate').value) || 418;
+
+  let debtDays;
+  if (sy >= 1) {
+    // Use per-year breakdown
+    const maxYear = Math.min(Math.ceil(sy), 7);
+    let totalEntitled = 0, totalPaid = 0;
+    for (let y = 1; y <= maxYear; y++) {
+      const fracYear = y === Math.ceil(sy) && sy % 1 > 0 ? (sy % 1) : 1;
+      totalEntitled += convDaysForYear(y) * fracYear;
+      totalPaid += window._convYearsPaid[y] || 0;
+    }
+    debtDays = Math.max(0, totalEntitled - totalPaid);
+    state.convalescence.paidDays = totalPaid;
+  } else {
+    // fallback
+    const paid = parseFloat(document.getElementById('convPaid')?.value) || 0;
+    const entitled = getConvEntitledDays(syForConv);
+    debtDays = Math.max(0, entitled - paid);
+    state.convalescence.paidDays = paid;
+  }
+
+  state.convalescence.dayRate = rate;
+  const due = debtDays * rate;
+
+  const summaryEl = document.getElementById('convLiveSummary');
+  const badge     = document.getElementById('convResultBadge');
+
+  if (sy > 0) {
+    summaryEl.style.display = '';
+    badge.style.display = '';
+    document.getElementById('convTotal').textContent = '₪ ' + fmtNum(due);
+    badge.textContent = '₪ ' + fmtNum(due);
+    document.getElementById('convCalcLine').textContent =
+      `${debtDays.toFixed(2)} ימי חוב × ₪${rate} (עד 7 שנות רטרו)`;
+  } else {
+    summaryEl.style.display = 'none';
+    badge.style.display = 'none';
+  }
+  updateS2Summary();
+}
+
+/* ─── S2 TOTAL SUMMARY ─── */
+function updateS2Summary() {
+  const det     = getDeterminativeSalary();
+  const divisor = state.vacation.basis === 'net' ? 25 : 30;
+  const dayVal  = det / divisor;
+
+  // vac
+  let vacAmt = 0;
+  if (state.vacation.balance !== null) {
+    let bal = state.vacation.balance;
+    vacAmt = bal * dayVal;
+  }
+
+  // hol
+  const annual  = parseFloat(document.getElementById('holAnnual')?.value) || 9;
+  const holPaid = parseFloat(document.getElementById('holPaid')?.value) || 0;
+  const months  = getServiceMonths();
+  const holDayVal = det / 25;
+  let holAccrued = 0;
+  if (state.holidays.method === 'accrual') {
+    holAccrued = holDayVal * annual * (months / 12);
+  } else {
+    const payable = state.holidays.override !== null ? state.holidays.override : annual * (months/12);
+    holAccrued = payable * holDayVal;
+  }
+  const holAmt = Math.max(0, holAccrued - holPaid * holDayVal);
+
+  // conv
+  const sy      = getServiceYears();
+  const rate    = parseFloat(document.getElementById('convDayRate')?.value) || 418;
+  const convPaid = parseFloat(document.getElementById('convPaid')?.value) || 0;
+  const entitled = getConvEntitledDays(Math.min(sy, 7));
+  const convAmt  = Math.max(0, (entitled - convPaid) * rate);
+
+  const total = vacAmt + holAmt + convAmt;
+
+  const card = document.getElementById('s2SummaryCard');
+  if (det <= 0) { card.style.display = 'none'; return; }
+  card.style.display = '';
+
+  document.getElementById('s2vacLine').textContent  = state.vacation.balance !== null ? '₪ ' + fmtNum(vacAmt) : '—';
+  document.getElementById('s2holLine').textContent  = '₪ ' + fmtNum(holAmt);
+  document.getElementById('s2convLine').textContent = sy > 0 ? '₪ ' + fmtNum(convAmt) : '—';
+  document.getElementById('s2total').textContent    = '₪ ' + fmtNum(total);
+}
+
+/* ═══════════════════════════════════════════
+   SCREEN 3 — INIT & HELPERS
+═══════════════════════════════════════════ */
+function initScreen3() {
+  calcNoticeRequired();
+  calcNotice();
+  calcS3Total();
+  updatePensionPreview();
+  // if reason already selected, reapply
+  if (state.termination.reason) setTermReason(state.termination.reason, true);
+  if (state.termination.severance !== 'unsure') setSeverance(state.termination.severance, true);
+}
+
+/* ─── TERMINATION REASON ─── */
+const TERM_CONTEXTS = {
+  dismissal:               null,
+  patient_death:           'יש לתבוע את עזבון המטופל. לא ניתן לתבוע ישירות את היורשים. הזכאות כוללת הודעה מוקדמת גם אם העובד אינו מחפש עבודה.',
+  nursing_home:            'מעבר לבית אבות מבטל את היתר ההעסקה. העובד מפוטר ונחשב לכל דבר כמי שקיבל פיטורים.',
+  hospitalization:         'אשפוז מעל 30 יום גורם לפקיעת הגמלה וסיום חלק חברת הסיעוד. אם המטופל הפסיק — סיום מלא.',
+  permit_expiry:           'לפי פסיקה: אי-הצעת חידוש 90 יום לפני פקיעה = פיטורים. העובד זכאי לפיצויים ולכל הזכויות.',
+  resignation_deterioration: 'נדרש להוכיח הרעת תנאים מוחשית (הפחתת שכר, שינוי תנאים, אי-תשלום). מומלץ לתעד ולהתייעץ עם עו"ד.',
+  resignation:             'בהתפטרות רגילה — אין פיצויים אלא אם תוכח הרעת תנאים. כל שאר הזכויות (חופשה, הבראה, חגים, פנסיה) חלות.',
+};
+
+// reasons that automatically grant severance
+const TERM_AUTO_SEVERANCE_YES = ['dismissal','patient_death','nursing_home','hospitalization','permit_expiry','resignation_deterioration'];
+const TERM_AUTO_SEVERANCE_NO  = ['resignation'];
+
+function setTermReason(reason, silent = false) {
+  state.termination.reason = reason;
+
+  // update radio card UI
+  document.querySelectorAll('#termReasonOptions .radio-card').forEach(el => el.classList.remove('selected'));
+  const card = document.getElementById('tr_' + reason);
+  if (card) {
+    card.classList.add('selected');
+    card.querySelector('input').checked = true;
+  }
+
+  // subtitle
+  const subtitleMap = {
+    dismissal: 'פיטורים — זכאי לכל הזכויות',
+    patient_death: 'פטירת המטופל — נחשב כפיטורים',
+    nursing_home: 'מעבר לבית אבות — נחשב כפיטורים',
+    hospitalization: 'אשפוז ממושך — נחשב כפיטורים',
+    permit_expiry: 'פקיעת היתר — נחשב כפיטורים',
+    resignation_deterioration: 'הרעת תנאים — שווה לפיטורים',
+    resignation: 'התפטרות — ללא פיצויים בד"כ',
+  };
+  document.getElementById('termReasonSubtitle').textContent = subtitleMap[reason] || 'בחרו סיבה';
+
+  // context alert
+  const ctx = TERM_CONTEXTS[reason];
+  const alertEl = document.getElementById('termContextAlert');
+  const alertTxt = document.getElementById('termContextText');
+  if (ctx) {
+    alertEl.classList.remove('hidden');
+    alertTxt.textContent = ctx;
+  } else {
+    alertEl.classList.add('hidden');
+  }
+
+  // auto-set severance
+  if (TERM_AUTO_SEVERANCE_YES.includes(reason)) {
+    setSeverance('yes', silent);
+  } else if (TERM_AUTO_SEVERANCE_NO.includes(reason)) {
+    setSeverance('no', silent);
+  }
+
+  updateNextButton();
+}
+
+/* ─── SEVERANCE ─── */
+function setSeverance(val, silent = false) {
+  state.termination.severance = val;
+  document.getElementById('sevYes').classList.toggle('active', val === 'yes');
+  document.getElementById('sevNo').classList.toggle('active', val === 'no');
+  document.getElementById('sevUnsure').classList.toggle('active', val === 'unsure');
+
+  // mini wizard
+  document.getElementById('severanceMiniWizard').style.display = val === 'unsure' ? '' : 'none';
+
+  // result info
+  const badge = document.getElementById('severanceBadge');
+  const info  = document.getElementById('severanceResultInfo');
+  const infoTxt = document.getElementById('severanceResultText');
+
+  if (val === 'yes') {
+    badge.style.display = '';
+    badge.className = 'badge badge-ok';
+    badge.textContent = 'זכאי לפיצויים ✓';
+    info.classList.remove('hidden');
+    info.className = 'alert alert-info mt-12';
+    infoTxt.innerHTML = '<strong>פיצויי פיטורים</strong>: שכר אחרון × שנות עבודה (כולל חלקי שנה). <strong>הפרשות ביטוח</strong>: 6.5% מחודש 7 על שכר חודשי בפועל. שני רכיבים נפרדים — ללא כפל.';
+  } else if (val === 'no') {
+    badge.style.display = '';
+    badge.className = 'badge badge-warn';
+    badge.textContent = 'לא זכאי';
+    info.classList.remove('hidden');
+    info.className = 'alert alert-warn mt-12';
+    infoTxt.innerHTML = 'הפרשות ביטוח בלבד: <strong>12.5%</strong> מחודש 7 ואילך. אין פיצויים.';
+  } else {
+    badge.style.display = 'none';
+    info.classList.add('hidden');
+  }
+
+  // update subtitle
+  const serviceYears = getServiceYears();
+  let sub = 'נדרשת שנת עסקה לפחות';
+  if (serviceYears > 0 && serviceYears < 1) sub = `⚠ ותק ${(serviceYears*12).toFixed(1)} חודשים — פחות משנה, ייתכן ולא זכאי`;
+  else if (serviceYears >= 1) sub = `ותק ${serviceYears.toFixed(1)} שנים — זכאי בכפוף לסיבת הסיום`;
+  document.getElementById('severanceSubtitle').textContent = sub;
+
+  calcS3Total();
+  updatePensionPreview();
+}
+
+/* ─── MINI WIZARD ─── */
+function evalMiniWizard() {
+  const q1 = document.getElementById('mwQ1').checked;
+  const q2 = document.getElementById('mwQ2').checked;
+  const q3 = document.getElementById('mwQ3').checked;
+  const resultEl  = document.getElementById('miniWizardResult');
+  const iconEl    = document.getElementById('mwResultIcon');
+  const textEl    = document.getElementById('mwResultText');
+
+  resultEl.classList.remove('hidden');
+
+  if (q1 && q2 && q3) {
+    resultEl.className = 'alert alert-info mt-12';
+    iconEl.textContent = '✓';
+    textEl.innerHTML = '<strong>כנראה זכאי לפיצויים.</strong> מומלץ לבחור "כן — זכאי" ולאמת עם עו"ד.';
+  } else if (!q1) {
+    resultEl.className = 'alert alert-warn mt-12';
+    iconEl.textContent = '⚠';
+    textEl.innerHTML = 'ותק פחות משנה — <strong>ייתכן ואינו זכאי</strong> לפיצויים. בדקו תאריכי העסקה.';
+  } else if (!q2) {
+    resultEl.className = 'alert alert-warn mt-12';
+    iconEl.textContent = '⚠';
+    textEl.innerHTML = 'התפטרות ללא עילה — <strong>בד"כ אינו זכאי</strong> לפיצויים. בחרו "לא — אינו זכאי" או בדקו אם הייתה הרעת תנאים.';
+  } else {
+    resultEl.className = 'alert alert-warn mt-12';
+    iconEl.textContent = '⚠';
+    textEl.innerHTML = 'יש לבדוק את נסיבות הוויתור — <strong>מומלץ לפנות לעו"ד</strong>.';
+  }
+}
+
+/* ─── NOTICE REQUIRED CALC ─── */
+function calcNoticeRequired() {
+  const months = getServiceMonths(); // already subtracts unpaid leave
+  let requiredDays = 0;
+
+  if (months >= 12) {
+    requiredDays = 30;
+  } else {
+    const first6 = Math.min(months, 6);
+    const after6 = Math.max(0, months - 6);
+    requiredDays = Math.floor(first6 * 1) + Math.floor(after6 * 2.5);
+  }
+
+  state.termination._noticeRequiredDays = requiredDays;
+
+  const label = document.getElementById('noticeRequiredLabel');
+  const infoEl = document.getElementById('noticeRequiredCalcText');
+
+  if (months > 0) {
+    label.textContent = `נדרש: ${requiredDays} ימים קלנדריים`;
+    infoEl.innerHTML = `ותק לצרכי הודעה מוקדמת: <strong>${months} חודשים</strong> (ללא חל"ת) → נדרשים <strong>${requiredDays} ימים קלנדריים</strong>`;
+  } else {
+    label.textContent = 'הזינו תאריכים לחישוב';
+    infoEl.textContent = 'הזינו תאריכי העסקה וחל"ת במסך 1 לחישוב אוטומטי.';
+  }
+  calcNotice();
+}
+
+/* ─── NOTICE MODE ─── */
+function setNoticeMode(mode) {
+  state.termination.noticeMode = mode;
+  ['given_worked','paid_lieu','not_given'].forEach(m => {
+    document.getElementById('nm_' + m).classList.toggle('selected', m === mode);
+    document.getElementById('nm_' + m).querySelector('input').checked = (m === mode);
+  });
+  document.getElementById('noticeDaysGivenGroup').classList.toggle('hidden', mode !== 'paid_lieu');
+  calcNotice();
+}
+
+/* ─── NOTICE CALC ─── */
+function calcNotice() {
+  const det = getDeterminativeSalary();
+  const dayVal = det / 30; // notice = salary / 30 calendar days
+  const mode = state.termination.noticeMode;
+  const required = state.termination._noticeRequiredDays || 0;
+  const given = mode === 'paid_lieu' ? (parseFloat(document.getElementById('noticeDaysGiven')?.value) || 0) : 0;
+
+  let noticePay = 0;
+  if (mode === 'given_worked') {
+    noticePay = 0;
+  } else {
+    noticePay = Math.max(0, (required - given) * dayVal);
+  }
+  state.termination._noticePay = noticePay;
+
+  const summaryEl = document.getElementById('noticeLiveSummary');
+  const badge     = document.getElementById('noticeBadge');
+
+  if (mode === 'given_worked') {
+    summaryEl.classList.add('hidden');
+    badge.style.display = '';
+    badge.textContent = '₪ 0 — עבד בתקופה';
+  } else if (required > 0) {
+    summaryEl.classList.remove('hidden');
+    badge.style.display = '';
+    badge.textContent = '₪ ' + fmtNum(noticePay);
+    document.getElementById('noticeTotal').textContent = '₪ ' + fmtNum(noticePay);
+    const givenPart = given > 0 ? ` − ${given} ימים שניתנו` : '';
+    document.getElementById('noticeCalcLine').textContent =
+      `${required} ימים${givenPart} × (₪${fmtNum(det)}÷30)`;
+  } else {
+    summaryEl.classList.add('hidden');
+    badge.style.display = 'none';
+  }
+  calcS3Total();
+}
+
+/* ─── WAGE ARREARS ─── */
+function setWageArrears(val) {
+  state.termination.wageArrears.active = val === 'yes';
+  document.getElementById('warrNone').classList.toggle('active', val === 'none');
+  document.getElementById('warrYes').classList.toggle('active', val === 'yes');
+  document.getElementById('wageArrearsBody').classList.toggle('hidden', val === 'none');
+  calcS3Total();
+}
+
+/* ─── PENSION PREVIEW ─── */
+function togglePensionPreview() {
+  const body = document.getElementById('pensionPreviewBody');
+  const trigger = document.getElementById('pensionPreviewTrigger');
+  const isOpen = body.classList.contains('open');
+  body.classList.toggle('open', !isOpen);
+  trigger.classList.toggle('open', !isOpen);
+}
+
+function updatePensionPreview() {
+  const sev = state.termination.severance;
+
+  // Rule alert text
+  const ruleEl = document.getElementById('pensionRuleText');
+  const subtitleEl = document.getElementById('pensionSubtitle');
+  const doubleAlert = document.getElementById('pensionDoubleAlert');
+
+  if (sev === 'yes') {
+    ruleEl.innerHTML = '<strong>זכאי לפיצויים:</strong> הפרשות ביטוח (תגמולי מעסיק) = <strong>6.5%</strong> מחודש 7 · פיצויי פיטורים מחושבים בנפרד (שכר אחרון × ותק).';
+    subtitleEl.textContent = '6.5% תגמולים מחודש 7 · פיצויים נפרדים';
+    doubleAlert.classList.add('hidden');
+  } else if (sev === 'no') {
+    ruleEl.innerHTML = '<strong>אינו זכאי לפיצויים:</strong> הפרשות ביטוח = <strong>12.5%</strong> מחודש 7 ואילך. חודשים 1–6: ₪0.';
+    subtitleEl.textContent = '12.5% ביטוח מחודש 7 בלבד';
+    doubleAlert.classList.add('hidden');
+  } else {
+    ruleEl.textContent = 'בחרו זכאות לפיצויים (למעלה) כדי לראות את שיעורי ההפרשה.';
+    subtitleEl.textContent = 'ממתין לבחירת זכאות';
+    doubleAlert.classList.add('hidden');
+    document.getElementById('pensionLiveSummary').style.display = 'none';
+    document.getElementById('pensionBadge').style.display = 'none';
+    return;
+  }
+
+  // Build monthly preview using engine
+  const pension = calcPensionSubstitute();
+  const alreadyPaid = parseFloat(document.getElementById('pensionAlreadyPaid').value) || 0;
+  const due = Math.max(0, pension.total - alreadyPaid);
+
+  // Render table rows — insurance only
+  const tbody = document.getElementById('pensionPreviewRows');
+  tbody.innerHTML = '';
+  pension.rows.forEach(r => {
+    const tr = document.createElement('tr');
+    tr.style.borderBottom = '1px solid var(--border-light)';
+    tr.innerHTML = `
+      <td style="padding:5px 10px">${r.label} <span style="color:var(--ink-3);font-size:10px">(${r.workDays} י')</span></td>
+      <td style="padding:5px 10px;font-family:monospace">₪${fmtNum(r.wageEquiv)}</td>
+      <td style="padding:5px 10px;font-family:monospace">${r.insAmt>0?'₪'+fmtNum(r.insAmt):'—'}</td>
+      <td style="padding:5px 10px;font-family:monospace;font-weight:700">₪${fmtNum(r.rowTotal)}</td>`;
+    tbody.appendChild(tr);
+  });
+  // total row
+  const tot = document.createElement('tr');
+  tot.style.background = 'var(--panel)';
+  tot.innerHTML = `
+    <td style="padding:7px 10px;font-weight:700" colspan="2">סה"כ הפרשות ביטוח</td>
+    <td style="padding:7px 10px;font-family:monospace;font-weight:700">₪${fmtNum(pension.insComponent)}</td>
+    <td style="padding:7px 10px;font-family:monospace;font-weight:800;color:var(--ok)">₪${fmtNum(pension.total)}</td>`;
+  tbody.appendChild(tot);
+
+  // Live summary
+  const summaryEl = document.getElementById('pensionLiveSummary');
+  const badge = document.getElementById('pensionBadge');
+  summaryEl.style.display = '';
+  badge.style.display = '';
+  document.getElementById('pensionTotal').textContent = '₪ ' + fmtNum(due);
+  badge.textContent = '₪ ' + fmtNum(due);
+  const paidPart = alreadyPaid > 0 ? ` − ₪${fmtNum(alreadyPaid)} שהופרש` : '';
+  document.getElementById('pensionCalcLine').textContent =
+    `סה"כ ₪${fmtNum(pension.total)}${paidPart}`;
+
+  calcS3Total();
+}
+
+/* ─── SCREEN 3 TOTAL ─── */
+function calcS3Total() {
+  const lastSal   = parseFloat(document.getElementById('unpaidLastSalary')?.value) || 0;
+  const arrears   = state.termination.wageArrears.active
+    ? (parseFloat(document.getElementById('wageArrearsAmount')?.value) || 0) : 0;
+  const advances  = parseFloat(document.getElementById('offsetAdvances')?.value) || 0;
+  const other     = parseFloat(document.getElementById('offsetOther')?.value) || 0;
+  const offsets   = advances + other;
+
+  // notice
+  const noticeRequired = state.termination._noticeRequiredDays || 0;
+  const noticeMode     = state.termination.noticeMode;
+  const noticeGiven    = noticeMode === 'paid_lieu'
+    ? (parseFloat(document.getElementById('noticeDaysGiven')?.value) || 0) : 0;
+  const segs       = buildSalarySegments();
+  const lastSalary = segs.length > 0 ? segs[segs.length-1].determinative : getDeterminativeSalary();
+  let noticePay = 0;
+  if (noticeMode !== 'given_worked') {
+    noticePay = Math.max(0, (noticeRequired - noticeGiven) * (lastSalary / 30));
+  }
+
+  // severance
+  const severancePay = calcSeverancePay();
+
+  // pension (insurance only)
+  const pension = calcPensionSubstitute();
+  const alreadyPaid = parseFloat(document.getElementById('pensionAlreadyPaid')?.value) || 0;
+  const pensionDue = Math.max(0, pension.total - alreadyPaid);
+
+  const grossS3 = lastSal + noticePay + severancePay + pensionDue + arrears;
+  const netS3   = grossS3 - offsets;
+
+  const card = document.getElementById('s3SummaryCard');
+  card.style.display = '';
+  document.getElementById('s3lastSalLine').textContent  = '₪ ' + fmtNum(lastSal);
+  document.getElementById('s3noticeLine').textContent   = '₪ ' + fmtNum(noticePay);
+  document.getElementById('s3pensionLine').textContent  = state.termination.severance === 'yes'
+    ? `ביטוח ₪${fmtNum(pensionDue)} + פיצויים ₪${fmtNum(severancePay)}`
+    : '₪ ' + fmtNum(pensionDue);
+  document.getElementById('s3arrearLine').textContent   = '₪ ' + fmtNum(arrears);
+  document.getElementById('s3offsetLine').textContent   = '− ₪ ' + fmtNum(offsets);
+  document.getElementById('s3total').textContent        = '₪ ' + fmtNum(netS3);
+
+  document.getElementById('s3arrearRow').style.display = state.termination.wageArrears.active ? '' : 'none';
+}
+
+/* ─── VALIDATE S3 ─── */
+function validateScreen3() {
+  return state.termination.reason !== '' && state.termination.severance !== 'unsure';
+}
+
+/* ═══════════════════════════════════════════
+   CALCULATION ENGINE
+═══════════════════════════════════════════ */
+
+/* Count working days (excl. Saturday) between two dates inclusive */
+function countWorkDaysExclSat(from, to) {
+  let count = 0;
+  const cur = new Date(from);
+  const end = new Date(to);
+  while (cur <= end) {
+    if (cur.getDay() !== 6) count++; // 6 = Saturday
+    cur.setDate(cur.getDate() + 1);
+  }
+  return count;
+}
+
+/* Build salary segments from salary_history + base salary */
+function buildSalarySegments() {
+  const sd = new Date(state.startDate);
+  const ed = new Date(state.endDate);
+  const det0 = getDeterminativeSalary();
+
+  const changes = (state.salaryHistory || [])
+    .filter(h => h.from && h.salary > 0)
+    .map(h => ({ date: new Date(h.from), salary: h.salary }))
+    .sort((a, b) => a.date - b.date);
+
+  const segments = [];
+  let cursor = new Date(sd);
+
+  changes.forEach(ch => {
+    if (ch.date > cursor && ch.date <= ed) {
+      const segEnd = new Date(ch.date); segEnd.setDate(segEnd.getDate() - 1);
+      const prevSal = segments.length > 0 ? segments[segments.length-1].determinative : det0;
+      segments.push({ from: new Date(cursor), to: segEnd, determinative: prevSal });
+      cursor = new Date(ch.date);
+    }
+  });
+  // final segment
+  const lastDet = changes.length > 0 ? changes[changes.length-1].salary : det0;
+  segments.push({ from: new Date(cursor), to: new Date(ed), determinative: lastDet });
+
+  return segments;
+}
+
+/* Get unpaid leave date ranges */
+function getUnpaidRanges() {
+  if (!state.unpaidLeave.active) return [];
+  return state.unpaidLeave.periods
+    .filter(p => p.from && p.to && new Date(p.to) > new Date(p.from))
+    .map(p => ({ from: new Date(p.from), to: new Date(p.to) }));
+}
+
+/* Count working days excluding unpaid leave */
+function workDaysExclSatAndUnpaid(from, to) {
+  const unpaid = getUnpaidRanges();
+  let count = 0;
+  const cur = new Date(from);
+  const end = new Date(to);
+  while (cur <= end) {
+    if (cur.getDay() !== 6) {
+      const inUnpaid = unpaid.some(u => cur >= u.from && cur <= u.to);
+      if (!inUnpaid) count++;
+    }
+    cur.setDate(cur.getDate() + 1);
+  }
+  return count;
+}
+
+/* Monthly breakout for pension */
+function buildMonthlyBreakout() {
+  const sd = new Date(state.startDate);
+  const ed = new Date(state.endDate);
+  const segs = buildSalarySegments();
+  const months = [];
+  let monthNum = 1;
+
+  let y = sd.getFullYear(), m = sd.getMonth();
+  while (true) {
+    const monthStart = new Date(y, m, 1);
+    const monthEnd   = new Date(y, m + 1, 0);
+    const periodStart = monthNum === 1 ? sd : monthStart;
+    const periodEnd   = monthEnd < ed ? monthEnd : ed;
+    if (periodStart > ed) break;
+
+    // find determinative salary for this period (take from first overlapping segment)
+    let det = getDeterminativeSalary();
+    segs.forEach(seg => {
+      if (seg.from <= periodEnd && seg.to >= periodStart) det = seg.determinative;
+    });
+
+    const workDays = workDaysExclSatAndUnpaid(periodStart, periodEnd);
+    const dailyWage = det / 25;
+    const wageEquiv = dailyWage * workDays;
+
+    months.push({ monthNum, label: `${String(m+1).padStart(2,'0')}/${y}`, wageEquiv, det, workDays });
+
+    monthNum++;
+    m++;
+    if (m > 11) { m = 0; y++; }
+    if (monthStart > ed) break;
+  }
+  return months;
+}
+
+/* PENSION SUBSTITUTE calculation — insurance only, severance is SEPARATE */
+function calcPensionSubstitute() {
+  const months = buildMonthlyBreakout();
+  const sev = state.termination.severance;
+  let insComponent = 0;
+  const rows = [];
+
+  months.forEach((mo, idx) => {
+    const monthIdx = idx + 1;
+    let insAmt = 0;
+
+    if (sev === 'yes') {
+      // only insurance (ביטוח) from month 7: 6.5%
+      if (monthIdx >= 7) insAmt = mo.wageEquiv * 0.065;
+    } else {
+      // no severance: 12.5% insurance from month 7
+      if (monthIdx >= 7) insAmt = mo.wageEquiv * 0.125;
+    }
+    insComponent += insAmt;
+    rows.push({ ...mo, insAmt, rowTotal: insAmt });
+  });
+
+  return { total: insComponent, insComponent, sevComponent: 0, rows, months };
+}
+
+/* SEVERANCE — last salary × service years (including partial) */
+function calcSeverancePay() {
+  if (state.termination.severance !== 'yes') return 0;
+  const lastSeg = buildSalarySegments();
+  const lastSalary = lastSeg.length > 0 ? lastSeg[lastSeg.length - 1].determinative : getDeterminativeSalary();
+  const sy = getServiceYears(); // decimal years
+  return lastSalary * sy;
+}
+
+/* FULL REPORT CALCULATION */
+function computeAll() {
+  // Last salary segment = basis for severance, vacation, holidays, notice
+  const segs       = buildSalarySegments();
+  const lastSalary = segs.length > 0 ? segs[segs.length-1].determinative : getDeterminativeSalary();
+  const det        = getDeterminativeSalary();
+  const dayValLast = lastSalary / 25;  // vacation/holiday day value
+  const dayVal30   = lastSalary / 30; // notice day value
+  const months     = getServiceMonths();
+  const sy         = getServiceYears();
+
+  // 1. Last unpaid salary
+  const lastSal = state.termination.unpaidLastSalary || 0;
+
+  // 2. Vacation — LAST salary ÷ 25 × remaining balance (capped to 3 years)
+  let vacPayout = 0;
+  if (state.vacation.balance !== null) {
+    // state.vacation.balance already has the cap applied from calcVacation()
+    const bal = state.vacation.balance;
+    vacPayout = bal * dayValLast;
+  }
+
+  // 3. Holidays — LAST salary day value
+  const holAnnual = state.holidays.annualDays || 9;
+  const holPaid   = state.holidays.paidDays   || 0;
+  let holAccrued  = 0;
+  if (state.holidays.method === 'accrual') {
+    holAccrued = dayValLast * holAnnual * (months / 12);
+  } else {
+    const payable = state.holidays.override !== null ? state.holidays.override : holAnnual * (months/12);
+    holAccrued = payable * dayValLast;
+  }
+  const holDue = Math.max(0, holAccrued - holPaid * dayValLast);
+
+  // 4. Convalescence — CURRENT rate (418 ₪), up to 2-year retroactive cap
+  const convRate     = parseFloat(document.getElementById('convDayRate')?.value) || 418;
+  const convPaidDays = parseFloat(document.getElementById('convPaid')?.value) || 0;
+  const syForConv    = Math.min(sy, 7); // 2-year retroactive limit
+  const entitledDays = getConvEntitledDays(syForConv);
+  const convDue      = Math.max(0, (entitledDays - convPaidDays) * convRate);
+
+  // 5. Notice — LAST salary ÷ 30 × calendar days
+  const noticeRequired = state.termination._noticeRequiredDays || 0;
+  const noticeMode     = state.termination.noticeMode;
+  const noticeGiven    = noticeMode === 'paid_lieu'
+    ? (parseFloat(document.getElementById('noticeDaysGiven')?.value) || 0) : 0;
+  let noticePay = 0;
+  if (noticeMode !== 'given_worked') {
+    noticePay = Math.max(0, (noticeRequired - noticeGiven) * dayVal30);
+  }
+
+  // 6. Severance — LAST salary × total service years (decimal), separate from pension
+  const severancePay = calcSeverancePay();
+
+  // 7. Pension / insurance — month-by-month on ACTUAL period salary (6.5% or 12.5% from month 7)
+  const pension = calcPensionSubstitute();
+  const alreadyPaidPension = parseFloat(document.getElementById('pensionAlreadyPaid')?.value) || 0;
+  const pensionDue = Math.max(0, pension.total - alreadyPaidPension);
+
+  // 8. Wage arrears
+  const arrears = state.termination.wageArrears.active
+    ? (state.termination.wageArrears.amount || 0) : 0;
+
+  // 9. Offsets
+  const offsets = (state.termination.offsets?.advances || 0) +
+                  (state.termination.offsets?.other    || 0);
+
+  const gross = lastSal + vacPayout + holDue + convDue + noticePay + severancePay + pensionDue + arrears;
+  const net   = gross - offsets;
+
+  return {
+    lastSal, vacPayout, holDue, convDue, noticePay,
+    severancePay, pension, pensionDue,
+    arrears, offsets, gross, net,
+    lastSalary, det, dayValLast, dayVal30,
+    months, sy, syForConv, entitledDays, holAnnual, holPaid, convRate
+  };
+}
+
+/* ═══════════════════════════════════════════
+   SCREEN 4 — REPORT BUILDER
+═══════════════════════════════════════════ */
+function buildReport() {
+  const c = computeAll();
+  const sd = new Date(state.startDate), ed = new Date(state.endDate);
+  const reasonLabels = {
+    dismissal:'פיטורים', patient_death:'פטירת המטופל',
+    nursing_home:'מעבר לבית אבות', hospitalization:'אשפוז ממושך',
+    permit_expiry:'פקיעת היתר', resignation_deterioration:'התפטרות/הרעת תנאים',
+    resignation:'התפטרות',
+  };
+
+  // Meta
+  document.getElementById('r_period').textContent =
+    `${formatDate(sd)} — ${formatDate(ed)} (${calcDuration(sd,ed).text || '< חודש'})`;
+  document.getElementById('r_wage').textContent = '₪ ' + fmtNum(c.det);
+  document.getElementById('r_reason').textContent = reasonLabels[state.termination.reason] || '—';
+  document.getElementById('r_severance').textContent =
+    state.termination.severance === 'yes' ? 'זכאי ✓' :
+    state.termination.severance === 'no'  ? 'לא זכאי' : '—';
+  document.getElementById('r_generated').textContent =
+    new Date().toLocaleDateString('he-IL', { day:'2-digit', month:'2-digit', year:'numeric', hour:'2-digit', minute:'2-digit' });
+
+  // Parties
+  const p = state.parties;
+  const hasParties = p.employeeName || p.employeePassport || p.employerName;
+  document.getElementById('r_partiesHeader').style.display = hasParties ? '' : 'none';
+  document.getElementById('r_employeeName').textContent  = p.employeeName     || '—';
+  document.getElementById('r_passport').textContent      = p.employeePassport || '—';
+  document.getElementById('r_employerName').textContent  = p.employerName     || '—';
+
+  // Signature block parties
+  document.getElementById('r_sigPartiesRow').style.display  = hasParties ? '' : 'none';
+  document.getElementById('r_sigEmployee').textContent       = p.employeeName     || '—';
+  document.getElementById('r_sigPassport').textContent       = p.employeePassport || '—';
+  document.getElementById('r_sigEmployer').textContent       = p.employerName     || '—';
+  document.getElementById('r_sigEmployerLabel').textContent  = p.employerName     || '';
+  document.getElementById('r_sigEmployeeLabel').textContent  =
+    [p.employeeName, p.employeePassport ? `דרכון ${p.employeePassport}` : ''].filter(Boolean).join(' · ');
+
+  // Line items
+  const lines = [];
+  if (c.lastSal > 0)
+    lines.push({ label:'שכר אחרון שלא שולם', basis:'לפי הצהרת המעסיק', amount:c.lastSal });
+
+  if (state.vacation.balance !== null)
+    lines.push({ label:'פדיון חופשה שנתית',
+      basis:`${state.vacation.balance} ימים × ₪${c.dayValLast.toFixed(2)} (שכר אחרון ÷ 25)`,
+      amount:c.vacPayout });
+  else
+    lines.push({ label:'פדיון חופשה שנתית', basis:'⚠ יתרה לא הוזנה', amount:null });
+
+  lines.push({ label:'דמי חגים',
+    basis:`${c.months.toFixed(1)} חודשים × ${c.holAnnual} ימים÷12 × ₪${c.dayValLast.toFixed(2)}${c.holPaid>0?` − ${c.holPaid} ששולמו`:''}`,
+    amount:c.holDue });
+
+  lines.push({ label:`דמי הבראה (תעריף ₪${c.convRate} ליום)`,
+    basis:`${c.entitledDays.toFixed(2)} ימים${c.syForConv<c.sy?' (מוגבל ל-7 שנים רטרואקטיבי)':''}${(parseFloat(document.getElementById('convPaid')?.value)||0)>0?` − ${document.getElementById('convPaid').value} ששולמו`:''}`,
+    amount:c.convDue });
+
+  if (state.termination.noticeMode !== 'given_worked')
+    lines.push({ label:'חלף הודעה מוקדמת',
+      basis:`${state.termination._noticeRequiredDays||0} ימים × ₪${c.dayVal30.toFixed(2)} (שכר אחרון ÷ 30 קלנדרי)`,
+      amount:c.noticePay });
+
+  if (state.termination.severance === 'yes')
+    lines.push({ label:'פיצויי פיטורים',
+      basis:`₪${fmtNum(c.lastSalary)} (שכר אחרון) × ${c.sy.toFixed(4)} שנות עבודה`,
+      amount:c.severancePay,
+      note:'מחושב לפי שכר אחרון × ותק עשרוני מלא' });
+
+  const penLabel = state.termination.severance === 'yes'
+    ? 'הפרשות לביטוח (תגמולי מעסיק 6.5% — מחודש 7)'
+    : 'הפרשות לביטוח (12.5% — מחודש 7)';
+  lines.push({ label: penLabel,
+    basis: `חישוב חודשי לפי שכר בפועל${c.pensionDue < c.pension.total ? ` − ₪${fmtNum(parseFloat(document.getElementById('pensionAlreadyPaid')?.value)||0)} שהופרש` : ''}`,
+    amount: c.pensionDue });
+
+  if (c.arrears > 0)
+    lines.push({ label:'חוב שכר יום שבת/יום 7',
+      basis: state.termination.wageArrears.note || 'לפי הצהרת הצדדים',
+      amount:c.arrears, tag:'לא קובע' });
+
+  // Render line items
+  const container = document.getElementById('r_lineItems');
+  container.innerHTML = '';
+  lines.forEach(line => {
+    const row = document.createElement('div');
+    row.style.cssText = 'display:flex;justify-content:space-between;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--border-light);gap:12px';
+    const amtStr = line.amount !== null && line.amount !== undefined
+      ? '₪ ' + fmtNum(line.amount) : '—';
+    const amtColor = line.amount > 0 ? 'color:var(--ok)' : 'color:var(--ink-2)';
+    const tag = line.tag ? `<span style="background:var(--warn-bg);color:var(--warn);border-radius:3px;padding:1px 5px;font-size:10px;font-weight:700;margin-right:6px">${line.tag}</span>` : '';
+    const noteStr = line.note ? `<div style="font-size:10px;color:var(--accent);margin-top:2px">${line.note}</div>` : '';
+    row.innerHTML = `
+      <div style="flex:1">
+        <div style="font-size:13px;font-weight:600">${tag}${line.label}</div>
+        <div style="font-size:11px;color:var(--ink-3);margin-top:2px">${line.basis}</div>
+        ${noteStr}
+      </div>
+      <div class="mono" style="font-size:14px;font-weight:700;white-space:nowrap;${amtColor}">${amtStr}</div>`;
+    container.appendChild(row);
+  });
+
+  // Totals block
+  const totals = document.getElementById('r_totalsRows');
+  totals.innerHTML = `
+    <div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--border-light)">
+      <span style="color:var(--ink-2)">סה"כ ברוטו</span>
+      <span class="mono" style="font-weight:700">₪ ${fmtNum(c.gross)}</span>
+    </div>
+    <div style="display:flex;justify-content:space-between;padding:6px 0">
+      <span style="color:var(--ink-2)">קיזוזים ומקדמות</span>
+      <span class="mono" style="font-weight:700;color:var(--err)">− ₪ ${fmtNum(c.offsets)}</span>
+    </div>`;
+  document.getElementById('r_netTotal').textContent = '₪ ' + fmtNum(c.net);
+
+  // Pension detail table
+  const prows = document.getElementById('r_pensionRows');
+  prows.innerHTML = '';
+  c.pension.rows.forEach(r => {
+    const tr = document.createElement('tr');
+    tr.style.borderBottom = '1px solid var(--border-light)';
+    tr.innerHTML = `
+      <td style="padding:6px 12px">${r.label} <span style="color:var(--ink-3);font-size:10px">(${r.workDays} י')</span></td>
+      <td style="padding:6px 12px;font-family:monospace">₪${fmtNum(r.wageEquiv)}</td>
+      <td style="padding:6px 12px;font-family:monospace">${r.insAmt>0?'₪'+fmtNum(r.insAmt):'—'}</td>
+      <td style="padding:6px 12px;font-family:monospace;font-weight:700">₪${fmtNum(r.rowTotal)}</td>`;
+    prows.appendChild(tr);
+  });
+  // Pension totals row
+  const totRow = document.createElement('tr');
+  totRow.style.background = 'var(--panel)';
+  totRow.innerHTML = `
+    <td style="padding:8px 12px;font-weight:700" colspan="2">סה"כ הפרשות ביטוח</td>
+    <td style="padding:8px 12px;font-family:monospace;font-weight:700">₪${fmtNum(c.pension.insComponent)}</td>
+    <td style="padding:8px 12px;font-family:monospace;font-weight:800;color:var(--ok)">₪${fmtNum(c.pension.total)}</td>`;
+  prows.appendChild(totRow);
+
+  // Hide pension card if no calculation
+  document.getElementById('r_pensionCard').style.display = c.pension.total > 0 ? '' : 'none';
+
+  // store computed for export
+  state._computed = c;
+}
+
+function togglePensionDetail() {
+  const body    = document.getElementById('pensionDetailBody');
+  const arrow   = document.getElementById('pensionArrow');
+  const isOpen  = body.classList.contains('open');
+  body.classList.toggle('open', !isOpen);
+  arrow.style.transform = isOpen ? '' : 'rotate(180deg)';
+}
+
+/* ═══════════════════════════════════════════
+   EXPORTS
+═══════════════════════════════════════════ */
+function exportJSON() {
+  const c = state._computed || computeAll();
+  const payload = {
+    generated: new Date().toISOString(),
+    disclaimer: 'כלי עזר בלבד — אינו ייעוץ משפטי. נתוני הצדדים נשמרו בדפדפן בלבד.',
+    parties: state.parties.active ? {
+      employee_name:     state.parties.employeeName     || null,
+      employee_passport: state.parties.employeePassport || null,
+      employer_name:     state.parties.employerName     || null,
+    } : null,
+    employment: {
+      start_date: state.startDate,
+      end_date:   state.endDate,
+      termination_reason: state.termination.reason,
+      severance_entitlement: state.termination.severance,
+    },
+    wage: {
+      determinative_monthly: c.det,
+      daily_wage_div25: parseFloat(c.dayVal25.toFixed(2)),
+    },
+    results: {
+      last_salary:       c.lastSal,
+      vacation_payout:   c.vacPayout,
+      holidays_due:      c.holDue,
+      convalescence_due: c.convDue,
+      notice_pay:        c.noticePay,
+      pension_substitute:c.pension.total,
+      pension_severance_component: c.pension.sevComponent,
+      pension_insurance_component: c.pension.insComponent,
+      wage_arrears:      c.arrears,
+      gross_total:       c.gross,
+      offsets:           c.offsets,
+      net_to_pay:        c.net,
+    },
+    pension_monthly_detail: c.pension.rows.map(r => ({
+      month: r.label,
+      working_days: r.workDays,
+      wage_equivalent: parseFloat(r.wageEquiv.toFixed(2)),
+      severance_8_33: parseFloat(r.sevAmt.toFixed(2)),
+      insurance_6_5:  parseFloat(r.insAmt.toFixed(2)),
+      month_total:    parseFloat(r.rowTotal.toFixed(2)),
+    })),
+  };
+  downloadFile(
+    'gamar-cheshbon.json',
+    JSON.stringify(payload, null, 2),
+    'application/json'
+  );
+}
+
+function exportCSV() {
+  const c = state._computed || computeAll();
+  const rows = [
+    ['רכיב','בסיס חישוב','סכום (₪)'],
+    ['שכר אחרון','לפי הצהרה', c.lastSal.toFixed(2)],
+    ['פדיון חופשה', `${state.vacation.balance||0} ימים × ÷${state.vacation.basis==='net'?25:30}`, c.vacPayout.toFixed(2)],
+    ['דמי חגים', `${c.months.toFixed(1)} חודשים`, c.holDue.toFixed(2)],
+    ['דמי הבראה', `${c.entitledDays.toFixed(2)} ימים × ₪${state.convalescence.dayRate}`, c.convDue.toFixed(2)],
+    ['חלף הודעה מוקדמת', `${state.termination._noticeRequiredDays||0} ימים`, c.noticePay.toFixed(2)],
+    ['במקום פנסיה', state.termination.severance==='yes'?'8.33%+6.5%':'12.5% מחודש 7', c.pension.total.toFixed(2)],
+    ['חוב שכר יום 7','לא קובע זכויות', c.arrears.toFixed(2)],
+    ['סה"כ ברוטו','', c.gross.toFixed(2)],
+    ['קיזוזים','', (-c.offsets).toFixed(2)],
+    ['לתשלום נטו','', c.net.toFixed(2)],
+  ];
+  const csv = '\uFEFF' + rows.map(r => r.map(v => `"${v}"`).join(',')).join('\n');
+  downloadFile('gamar-cheshbon.csv', csv, 'text/csv;charset=utf-8');
+}
+
+function downloadFile(name, content, type) {
+  const blob = new Blob([content], { type });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+/* ═══════════════════════════════════════════
+   INIT
+═══════════════════════════════════════════ */
+updateProgress();
+updateNextButton();
+setPocketMoney('yes');
+selectPocketType('addition');
+initSalaryMode();
+</script>
+</body>
+</html>

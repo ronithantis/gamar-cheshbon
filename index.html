@@ -1303,10 +1303,10 @@ button { cursor: pointer; }
           <div class="field-label" data-i18n="convRateLabel">תעריף יום הבראה — מגזר פרטי (₪)</div>
           <div class="input-prefix-wrap">
             <span class="prefix">₪</span>
-            <input type="number" class="input" id="convDayRate" value="418" min="1"
+            <input type="number" class="input" id="convDayRate" value="451.5" min="1"
               oninput="calcConvalescence()">
           </div>
-          <div class="field-hint">תעריף ינואר 2026: ₪418 ליום (מגזר פרטי)</div>
+          <div class="field-hint">תעריף 2026: ₪451.50 ליום (מגזר פרטי, צו הרחבה — רטרואקטיבי מתחילת 2026)</div>
         </div>
 
         <!-- PER-YEAR BREAKDOWN -->
@@ -1977,9 +1977,9 @@ const MIN_WAGE = 6443.85; // שכר מינימום מאפריל 2026
 
 const MIN_WAGE_HISTORY = [
   { from: '2015-04-01', wage: 4650    },
-  { from: '2017-04-01', wage: 5000    },
-  { from: '2018-04-01', wage: 5300    },
-  { from: '2022-04-01', wage: 5571.75 },
+  { from: '2016-07-01', wage: 4825    },
+  { from: '2017-01-01', wage: 5000    },
+  { from: '2017-12-01', wage: 5300    },
   { from: '2023-04-01', wage: 5571.75 },
   { from: '2024-04-01', wage: 5880.02 },
   { from: '2025-04-01', wage: 6247.67 },
@@ -3097,7 +3097,7 @@ function updateConvSeniority() {
 
   if (sy <= 0) {
     infoEl.textContent = 'הזינו תאריכי העסקה במסך 1 כדי לחשב ותק אוטומטי.';
-    labelEl.textContent = 'לפי ותק ותעריף ₪418';
+    labelEl.textContent = 'לפי ותק ותעריף ₪451.50';
     document.getElementById('convYearsBreakdown').style.display = 'none';
     document.getElementById('convPaidFallback').style.display = '';
     return;
@@ -3177,7 +3177,7 @@ function updateConvYearsTotals(maxYear, sy) {
 function calcConvalescence() {
   const sy    = getServiceYears();
   const syForConv = Math.min(sy, 7); // 7-year retroactive limit
-  const rate  = parseFloat(document.getElementById('convDayRate').value) || 418;
+  const rate  = parseFloat(document.getElementById('convDayRate').value) || 451.5;
 
   let debtDays;
   if (sy >= 1) {
@@ -3248,7 +3248,7 @@ function updateS2Summary() {
 
   // conv
   const sy      = getServiceYears();
-  const rate    = parseFloat(document.getElementById('convDayRate')?.value) || 418;
+  const rate    = parseFloat(document.getElementById('convDayRate')?.value) || 451.5;
   const convPaid = parseFloat(document.getElementById('convPaid')?.value) || 0;
   const entitled = getConvEntitledDays(Math.min(sy, 7));
   const convAmt  = Math.max(0, (entitled - convPaid) * rate);
@@ -3797,8 +3797,8 @@ function computeAll() {
   }
   const holDue = Math.max(0, holAccrued - holPaid * dayValLast);
 
-  // 4. Convalescence — CURRENT rate (418 ₪), up to 2-year retroactive cap
-  const convRate     = parseFloat(document.getElementById('convDayRate')?.value) || 418;
+  // 4. Convalescence — CURRENT rate (451.50 ₪), up to 2-year retroactive cap
+  const convRate     = parseFloat(document.getElementById('convDayRate')?.value) || 451.5;
   const convPaidDays = parseFloat(document.getElementById('convPaid')?.value) || 0;
   const syForConv    = Math.min(sy, 7); // 2-year retroactive limit
   const entitledDays = getConvEntitledDays(syForConv);

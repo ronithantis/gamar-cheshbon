@@ -1973,6 +1973,12 @@ const state = {
   parties: { active: false, employeeName: '', employeePassport: '', employerName: '' },
 };
 
+/* Safe storage: Safari (iPhone) can block localStorage (privacy settings, embedded frames). Never let that stop the calculator. */
+const safeStore = {
+  get(k){ try { return window.localStorage.getItem(k); } catch(e) { return null; } },
+  set(k,v){ try { window.localStorage.setItem(k,v); } catch(e) {} },
+  remove(k){ try { window.localStorage.removeItem(k); } catch(e) {} },
+};
 const MIN_WAGE = 6443.85; // שכר מינימום מאפריל 2026
 
 const MIN_WAGE_HISTORY = [
@@ -2314,13 +2320,13 @@ function saveParties() {
   state.parties.employerName     = document.getElementById('employerName').value.trim();
   // Persist to localStorage (browser only, no server)
   try {
-    localStorage.setItem('gamar_parties', JSON.stringify(state.parties));
+    safeStore.set('gamar_parties', JSON.stringify(state.parties));
   } catch(e) {}
 }
 
 function loadPartiesFromStorage() {
   try {
-    const saved = localStorage.getItem('gamar_parties');
+    const saved = safeStore.get('gamar_parties');
     if (!saved) return;
     const p = JSON.parse(saved);
     document.getElementById('employeeName').value     = p.employeeName     || '';
@@ -2450,10 +2456,9 @@ function setSalaryMode(mode) {
 
 function getEffectiveMinWage() {
   // Check localStorage override first
-  const stored = localStorage.getItem('minWageOverride');
+  const stored = safeStore.get('minWageOverride');
   if (stored) {
-    const obj = JSON.parse(stored);
-    return obj.wage;
+    try { const obj = JSON.parse(stored); if (obj && obj.wage) return obj.wage; } catch(e) {}
   }
   return MIN_WAGE;
 }
@@ -2467,9 +2472,9 @@ function updateMinWageDisplay(w) {
 
   dispEl.textContent = '₪' + Number(w).toLocaleString('he-IL', {minimumFractionDigits: 2, maximumFractionDigits: 2});
 
-  const stored = localStorage.getItem('minWageOverride');
-  if (stored) {
-    const obj = JSON.parse(stored);
+  let obj = null;
+  try { obj = JSON.parse(safeStore.get('minWageOverride') || 'null'); } catch(e) {}
+  if (obj) {
     dateEl.textContent  = 'עודכן ידנית';
     verEl.textContent   = 'אומת בתאריך ' + obj.date;
     srcEl.innerHTML     = '⚠ ערך עודכן ידנית — <button onclick="resetMinWageOverride()" style="background:none;border:none;color:var(--err);font-size:11px;cursor:pointer;text-decoration:underline">אפס לברירת מחדל</button>';
@@ -2509,7 +2514,7 @@ function applyMinWageOverride() {
   const val = parseFloat(document.getElementById('minWageOverrideInput').value);
   if (!val || val < 1000) { alert('ערך לא תקין — הזינו שכר חודשי בש"ח (לדוגמה: 6443.85)'); return; }
   const today = new Date().toLocaleDateString('he-IL');
-  localStorage.setItem('minWageOverride', JSON.stringify({ wage: val, date: today }));
+  safeStore.set('minWageOverride', JSON.stringify({ wage: val, date: today }));
   document.getElementById('baseSalary').value = val;
   updateMinWageDisplay(val);
   updateSalaryCalc();
@@ -2519,7 +2524,7 @@ function applyMinWageOverride() {
 }
 
 function resetMinWageOverride() {
-  localStorage.removeItem('minWageOverride');
+  safeStore.remove('minWageOverride');
   window._customMinWage = null;
   document.getElementById('baseSalary').value = MIN_WAGE;
   updateMinWageDisplay(MIN_WAGE);
